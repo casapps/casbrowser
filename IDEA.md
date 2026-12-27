@@ -1,0 +1,266 @@
+## Project description
+
+CasBrowser is a standards-focused web browser written in Blood. It provides a
+full browser experience as both a native GUI and an interactive terminal UI,
+with a command-line surface for automation. Its web platform implementation is
+developed as part of this project; it does not embed or delegate page rendering
+to Chromium, Gecko, WebKit, or another third-party browser engine.
+
+The project aims for feature parity with current Chrome and Firefox while
+adding privacy, networking, and download tools as built-in browser features.
+Compatibility claims are tied to named browser releases and published
+conformance results. “Latest” means the current stable web platform at each
+CasBrowser release; experimental CSS and web features are identified as
+experimental and do not count as stable standards conformance.
+
+## Project variables
+
+project_name: casbrowser
+project_org: casapps
+internal_name: casbrowser
+internal_org: casapps
+app_name: CasBrowser
+package_name: casbrowser
+
+## Business logic
+
+**Target users:**
+- People who need a standards-capable browser in a graphical desktop or terminal
+- People who want privacy and network routing controls built into their browser
+- Developers who need a browser with observable, repeatable standards tests
+
+**Surfaces:**
+- GUI: yes; Linux X11 and Wayland
+- TUI: yes; interactive terminal browser with the same browser capabilities and
+  behavior as the GUI, presented within terminal display constraints
+- CLI: yes; automation, opening URLs, downloads, and browser management
+- Session support: the same browser features and behavior are available in
+  local, SSH, and mosh sessions. GUI and TUI are presentation surfaces over the
+  same capabilities. Automatic mode selection follows AI.md; a GUI can also be
+  explicitly selected when a usable display transport is available.
+
+**Features:**
+- **Web platform**: HTML, CSS, JavaScript, DOM, networking, storage,
+  accessibility, media, and browser APIs targeted at current Chrome and Firefox
+  feature parity. Standards support is measured against versioned conformance
+  suites and real-site compatibility, not asserted as an unqualified 100% claim.
+- **Experimental web features**: current experimental CSS and web-platform
+  features are discoverable, clearly marked, and controllable by the user.
+- **Themes**: retain Auto, Dark, and Light modes, and add 12 named dark themes
+  and 12 named light themes for the browser interface. Dark themes: Onyx,
+  Graphite, Midnight Navy, Twilight Purple, Deep Space, Ocean, Forest, Ember,
+  Burgundy, Teal, Solarized Dark, and High Contrast Dark. Light themes: Snow,
+  Paper, Warm Ivory, Cloud, Silver Slate, Sky, Lavender, Rose, Seafoam, Sage,
+  Solarized Light, and High Contrast Light. These are original color palettes
+  based on recurring popular styles in Chrome and Firefox theme listings; do not
+  bundle third-party theme artwork. Keep browser chrome theming separate from
+  webpage rendering; page darkening remains a distinct user-controlled feature.
+  Every palette must meet WCAG 2.2 AA contrast for normal and large text and
+  meaningful controls. Also support user text scaling, keyboard-visible focus,
+  non-color-only state cues, and reduced motion. Auto follows the platform
+  appearance preference.
+- **Privacy and blocking**: compatibility-first defaults that preserve normal
+  site behavior, with built-in ad and tracker blocking at a conservative level,
+  malicious-domain protection, per-site controls, and user-managed filter
+  sources. Users can raise or lower privacy and blocking strength, adjust
+  individual protections, and configure advanced behavior. Core isolation,
+  origin enforcement, and safe handling of untrusted content remain in force.
+- **Search providers**: DuckDuckGo, self-hosted SearXNG, Scourli, and custom
+  user-managed search providers, including self-hosted endpoints. Users choose
+  a provider during first run or in settings. Google Search may be selected by
+  the user, but no Google account or proprietary search API is a browser
+  dependency.
+- **DNS**: Cloudflare DNS over HTTPS is the default resolver. Users can switch
+  to Quad9, Google Public DNS, or a custom resolver. Include selectable
+  profiles for the CasjaysDev Pi-hole at `casjay.nl` (`23.238.70.236`,
+  `2607:9d00:2000:0145::27d8:f296`) and, after deployment and endpoint
+  verification, RedXT at `redxt.us` (`82.29.128.146`,
+  `2402:d0c0:0012:e0dd::1`).
+- **Network routing**: built-in proxy profiles and per-site routing rules;
+  support for Tor and I2P; and integration with WireGuard and OpenVPN where the
+  operating system and available user permissions allow it.
+- **Downloads**: resumable and concurrent downloads, queues, integrity checks,
+  configurable destinations, torrent and magnet handling, and media extraction
+  comparable to yt-dlp for supported sites and formats.
+- **Media**: browser media APIs and codecs needed for common web content,
+  hardware acceleration where available, and encrypted-media/DRM support where
+  the platform and the required vendor licenses permit distribution and use.
+- **Built-in utilities**: password and passkey management, reader and dark
+  display modes, full-page and region screenshot capture, native bookmarks, and
+  download integration. Credential management is fully compatible with the
+  Bitwarden API and interoperates with KeePass apps and user-owned vaults, so
+  users can use their existing stores. Bookmark sync can be configured for
+  self-hosted services such as Linkwarden.
+- **Developer tools**: built-in page inspector for DOM and CSS, JavaScript
+  console and debugger, network inspection, storage and cookie inspection,
+  responsive viewport controls, and performance and accessibility diagnostics.
+  Tools must operate against the same engine in GUI and TUI, adapting the
+  presentation to each surface.
+- **Identity and SSO**: built-in web authentication support for self-hosted
+  open-source identity providers such as authentik and Keycloak, FreeIPA
+  environments, and on-premises Windows Active Directory/domain controllers.
+  Use standard browser authentication protocols and integrated authentication
+  where the provider and platform support them.
+- **Optional AI**: AI features stay disabled and out of the normal browser
+  interface until configured by the user. Users supply their own API token and
+  provider endpoint. Support Anthropic APIs and OpenAI-compatible endpoints,
+  including self-hosted services. Never bundle provider credentials; sending
+  page content requires explicit user action and clear disclosure.
+- **Built-in feature suite**: first-party equivalents of leading Chrome and
+  Firefox extension capabilities, including PDF viewing, forms, annotation and
+  signing; advanced downloads and media extraction; ad, tracker, and malware
+  protection; remote desktop access; grammar, spelling, and accessibility
+  assistance; enterprise identity and SSO; VPN and proxy controls; site and tab
+  automation; full-page and region screenshots; 12 dark and 12 light palettes
+  plus Auto, Dark, and Light modes; and video controls
+  such as sponsor skipping and community-provided dislike data. These
+  capabilities are built into CasBrowser; extension packages and third-party
+  extension code are not loaded. Optional AI follows the configuration and
+  disclosure rules above.
+- **Security and privacy**: site isolation, origin boundaries, permission
+  controls, sandboxing, secure updates, and clear per-site security state.
+  Browser content is untrusted and must not gain ambient access to local data,
+  network routes, downloads, or devices.
+
+**User flows:**
+- Open a URL or search query → load and interact with the page → inspect
+  permissions and site security → use the page in GUI or TUI mode.
+- Open developer tools → inspect and debug page structure, styles, scripts,
+  network activity, storage, performance, and accessibility.
+- Open appearance settings → select Auto, Dark, Light, or one of the 24 named
+  palettes → adjust text scale and accessibility preferences.
+- Save and organize bookmarks locally → optionally configure sync with a
+  compatible self-hosted service such as Linkwarden.
+- First run → choose DuckDuckGo, a SearXNG or Scourli instance, another
+  self-hosted search endpoint, or a custom provider → use it for address-bar
+  searches.
+- Start a download or open a magnet link → review destination and requested
+  actions → monitor, pause, resume, or cancel the transfer.
+- Configure a network profile or a site-specific rule → see the active route
+  before browsing → receive a clear error if the route cannot be enforced.
+- Review browser compatibility → select the reported browser baseline and
+  conformance suite → inspect supported, failing, and experimental features.
+
+**Business rules:**
+- Every feature must work with a sane, usable out-of-box default and must not
+  require expert setup for ordinary browsing. Settings expose the feature's
+  meaningful controls, with advanced options available to power users. Setup
+  flows may offer provider choices while keeping a usable default path.
+- The browser engine and its standards behavior are CasBrowser-owned Blood
+  implementation. No third-party browser engine may render pages or execute
+  their JavaScript on CasBrowser's behalf.
+- GUI and TUI use the same browser engine, security policy, and browser
+  capabilities. Local, SSH, and mosh sessions expose the same product features;
+  only presentation adapts to the available display and input surface. The TUI
+  must not silently replace browser behavior with a text-only parser or remote
+  rendering service. Automatic UI selection still follows AI.md, and an
+  explicitly requested GUI requires a usable display transport.
+- No extension or plugin loading. User-facing privacy, routing, password,
+  download, and media features are built into the product.
+- Private windows retain no browsing history, cookies, cache, site storage,
+  permissions, autofill updates, saved credentials, or download records after
+  the last private window closes. Browser-generated private session data is
+  discarded. Files the user explicitly saves to a download destination remain
+  there as user files.
+- No coupon or machine-translation feature is included. Browser-owned features
+  do not depend on proprietary cloud services. Users choose external providers
+  explicitly; the Cloudflare DNS default is a stated project choice.
+- First-run privacy and blocking defaults prioritize compatibility and normal
+  site operation while retaining core browser security protections. Users can
+  tune protection strength and individual controls in settings; advanced users
+  can configure all available privacy, blocking, and site-compatibility rules.
+- Bookmark storage works locally without setup. Remote bookmark synchronization
+  is optional and user-configured, with self-hosted services such as Linkwarden
+  as an intended integration target.
+- Theme accessibility is checked against WCAG 2.2 AA: at least 4.5:1 contrast
+  for normal text, 3:1 for large text, and 3:1 for meaningful controls and
+  indicators. No state is conveyed by color alone; text scaling, visible focus,
+  and reduced-motion preferences are supported.
+- AI remains disabled until configured with a user-supplied token and endpoint.
+  AI requests require explicit user action and disclose the content sent to the
+  selected Anthropic or OpenAI-compatible service. Store tokens only in
+  supported protected storage.
+- DNS defaults to Cloudflare DNS over HTTPS and can be changed without
+  changing the system resolver. Resolver selection is visible and applies to
+  browser DNS requests; a failed selected resolver does not silently fall back
+  to another provider.
+- Network routes are explicit and visible. A failed Tor, I2P, VPN, or proxy
+  route must not silently fall back to a direct connection when the user
+  selected that route as required.
+- DRM support must use authorized vendor components and comply with their
+  distribution terms. No DRM circumvention or extraction of protected content.
+- Media extraction and torrent features must respect user intent, site access
+  controls, and applicable content rights. The browser does not bypass DRM.
+- Downloads never execute automatically. Destructive file replacement and
+  privileged network changes require clear user action.
+- No hidden telemetry. Any optional diagnostics or update checks are disclosed
+  and controllable.
+
+**Platform constraints:**
+- Linux x86-64 and arm64 are the initial required targets, following AI.md.
+- The GUI supports both X11 and Wayland. The TUI works in local, SSH, and mosh
+  interactive terminal sessions and preserves browser behavior across them.
+- Network, DRM, codec, GPU, and VPN capabilities vary by platform and must be
+  reported accurately. No capability is advertised when the platform cannot
+  provide it.
+- A usable first run must not depend on downloading a browser engine or
+  executable code.
+
+**Trust boundaries & abuse cases:**
+- HTML, CSS, JavaScript, media, downloads, filter lists, torrent metadata,
+  certificates, and remote responses are untrusted input.
+- A hostile page may exploit parsers, script execution, origin confusion,
+  resource exhaustion, device permissions, or local-file access; isolate and
+  constrain it, enforce limits, and require permission for sensitive access.
+- A malicious or compromised proxy, VPN, Tor/I2P endpoint, DNS service, or
+  certificate authority may observe, alter, or misroute traffic; validate
+  transport security and show the effective route and trust state.
+- A crafted download or torrent may target path traversal, overwrite, resource
+  exhaustion, or automatic execution; validate paths and sizes and require
+  explicit approval before unsafe file operations.
+- A filter source or media extractor may be malicious or compromised; treat
+  updates as untrusted data, authenticate where supported, and never execute
+  downloaded code.
+- DRM and codec integrations may have proprietary licensing, platform, and
+  security requirements; do not distribute components or claim support without
+  verified authorization and capability.
+
+**Security exceptions:** none
+
+**Outbound network use:**
+- User-requested web navigation, media, downloads, torrents, and configured
+  proxy, Tor, I2P, VPN, and DNS routes
+- Search through the user-selected provider: DuckDuckGo, a configured SearXNG
+  or Scourli instance, Google Search, or a custom endpoint
+- DNS through Cloudflare by default, or a selected Quad9, Google, custom,
+  Pi-hole, or deployed RedXT resolver profile
+- AI requests to a user-configured Anthropic or OpenAI-compatible endpoint
+- User-enabled filter-list updates and browser security updates, with
+  integrity verification and clear controls
+- Optional diagnostics only when explicitly enabled
+
+**Stored data location (per-user):**
+- Profiles, history, bookmarks, cookies, site storage, permissions, and settings
+  in the per-user data/config paths defined by AI.md
+- Downloaded files in the user-selected destination
+- Cache and temporary browser data in the per-user cache paths defined by AI.md
+- Private-window data is memory-only and discarded when the last private
+  window closes; user-saved downloads are stored at the selected destination
+- Sensitive credentials and network secrets only in supported protected
+  storage; if unavailable, disclose the limitation and protect local files
+
+**License exceptions:**
+- Widevine and other proprietary DRM components require vendor authorization;
+  no license has been established. Their inclusion and distribution remain
+  blocked until written terms and platform integration requirements are
+  reviewed. Any codec with separate patent or redistribution obligations must
+  receive the same review before it is shipped.
+
+### Terminology
+
+| Term | Meaning | Not |
+|------|---------|-----|
+| Browser engine | CasBrowser's Blood implementation of web parsing, execution, layout, media, and browser APIs | Embedded third-party renderer |
+| TUI browser | Interactive terminal surface using the same browser engine and security policy as the GUI | Text-only HTML viewer or remote browser |
+| Built-in feature | Browser capability shipped and maintained as part of CasBrowser | Extension or plugin |
+| Private window | Isolated browsing session whose browser-generated data is discarded when its last window closes | Persistent private profile |
