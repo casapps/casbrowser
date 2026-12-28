@@ -11,9 +11,6 @@ must precede shipping codec, DRM, and VPN integrations.
 
 - [ ] Define and implement usable out-of-box defaults for every feature, with
   optional guided setup and complete advanced configuration for power users.
-- [ ] Resolve the first-run search-provider flow against the no-setup default:
-  keep a usable provider available while determining whether choosing or
-  configuring another provider is required or optional during onboarding.
 - [ ] Generate the third-party license inventory from `package.lock`, runtime
   container/base-image packages, and the shipped-asset inventory; preserve
   upstream notices, add user-visible license screens, and gate the inventory
@@ -117,9 +114,6 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Add built-in SSO interoperability for authentik, Keycloak, FreeIPA, and
   on-premises Active Directory/domain environments using supported standard
   authentication protocols.
-- [ ] Ask the user to select DuckDuckGo, a SearXNG or Scourli instance, a
-  custom self-hosted provider, or another custom search endpoint on first run;
-  keep Google Search as an explicit user-configured choice.
 - [ ] Add Cloudflare DNS over HTTPS as the default and selectable Quad9,
   Google, custom, and CasjaysDev Pi-hole resolver profiles. Add the RedXT
   profile only after its DNS endpoint is deployed and verified.
