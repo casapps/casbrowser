@@ -114,6 +114,9 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Add built-in SSO interoperability for authentik, Keycloak, FreeIPA, and
   on-premises Active Directory/domain environments using supported standard
   authentication protocols.
+- [ ] Add GUI/TUI settings and a noninteractive CLI path for changing the
+  selected search provider and validating custom search templates after first
+  run.
 - [ ] Add Cloudflare DNS over HTTPS as the default and selectable Quad9,
   Google, custom, and CasjaysDev Pi-hole resolver profiles. Add the RedXT
   profile only after its DNS endpoint is deployed and verified.
@@ -130,8 +133,8 @@ must precede shipping codec, DRM, and VPN integrations.
   interoperability with KeePass apps and user-owned vaults, plus reader and
   dark modes, full-page and region screenshot capture, bookmarks, site
   permissions, and clear security state.
-- [ ] Keep bookmarks usable locally by default and design optional remote sync
-  integrations for self-hosted services such as Linkwarden.
+- [ ] Design and verify optional remote bookmark synchronization for self-hosted
+  services such as Linkwarden.
 - [ ] Verify each named external integration's protocol, authentication,
   credential storage, data exposure, failure behavior, and licensing before
   claiming compatibility, including Linkwarden, Bitwarden-compatible servers,

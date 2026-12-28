@@ -70,6 +70,10 @@ terminal selects the TUI automatically. Piped output, CI, `TERM=dumb`, or a
 non-empty `NO_COLOR` selects the CLI. Use `--ui tui` or `--ui cli` to choose
 explicitly.
 
+In the TUI, press `m` to save the current page and `g` to open or close the
+bookmark list. In the list, `n` selects a bookmark, `o` opens it, and `g`
+returns to the page.
+
 Manage local bookmarks from the CLI:
 
 ```sh
