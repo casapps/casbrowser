@@ -224,6 +224,11 @@ package_name: casbrowser
 - DRM and codec integrations may have proprietary licensing, platform, and
   security requirements; do not distribute components or claim support without
   verified authorization and capability.
+- Native platform interfaces used for display, input, graphics, media, secure
+  credential storage, or network routing are trust boundaries. They may supply
+  platform services but may not render web pages, execute page scripts, or
+  replace CasBrowser's own web standards engine. Every native interface package
+  and its platform-specific behavior must be reviewed before use.
 
 **Security exceptions:** none
 

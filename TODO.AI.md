@@ -14,16 +14,30 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Resolve the first-run search-provider flow against the no-setup default:
   keep a usable provider available while determining whether choosing or
   configuring another provider is required or optional during onboarding.
-- [ ] Replace the starter README with the required CasBrowser user and
-  development documentation, and align `LICENSE.md` with AI.md's source,
-  binary, and attribution policy.
+- [ ] Generate the third-party license inventory from `package.lock`, runtime
+  container/base-image packages, and the shipped-asset inventory; preserve
+  upstream notices, add user-visible license screens, and gate the inventory
+  against dependency and asset changes.
+- [ ] Implement Blood localization for English, Spanish, French, German,
+  Italian, and Arabic with synchronized JSON catalogs, named-placeholder and
+  CLDR plural validation, localized date/time formatting, and translated GUI,
+  TUI, CLI, help, accessibility, and notification text.
+- [ ] Implement and test runtime mode selection, per-user paths, layered config,
+  universal CLI flags, shell completion and initialization, output and color
+  rules, theme tokens, and rotating application/error logs from AI.md PARTS 3,
+  4, and 7.
+- [ ] Add the GitHub CI and release workflows, immutable action pins, Renovate
+  configuration, security checks, supported-target builds, artifact checksums,
+  least-privilege release credentials, and release validation required by
+  AI.md PART 10.
+- [ ] Complete package, asset, and container distribution setup, including
+  verified runtime dependencies, Docker workflows, X11/Wayland smoke support,
+  and only the targets that the pinned Blood compiler can build and test.
 - [ ] Define the everyday browser capability inventory behind the Chrome and
   Firefox parity target, including tabs and windows, session restore, history,
   address-bar behavior, find and zoom, printing, profile management, and
   import/export. Record whether browser-profile migration from Chrome/Firefox
   is supported and which user data it can safely carry.
-- [ ] Research and define a versioned HTML, CSS, JavaScript, DOM, and browser
-  API compatibility baseline against current Chrome and Firefox releases.
 - [ ] Map the compatibility target to explicit modern platform capabilities,
   including service workers and offline apps, WebAssembly, workers, Canvas,
   WebGL/WebGPU, WebRTC, notifications, geolocation, clipboard, and media APIs;
@@ -127,9 +141,15 @@ must precede shipping codec, DRM, and VPN integrations.
   credential storage, data exposure, failure behavior, and licensing before
   claiming compatibility, including Linkwarden, Bitwarden-compatible servers,
   KeePass apps, identity providers, search/DNS services, and AI endpoints.
-- [ ] Preserve the researched Chrome and Firefox extension-ranking inventory,
-  dated sources, and a mapping from each selected capability to its built-in
-  implementation or explicit exclusion; do not load extension code.
+
+## AI.md defects to resolve without editing the source of truth
+
+- [ ] Reconcile AI.md's references to PART 5 sections named "Docker Rule",
+  "Project Layout", and "Pure-Blood Library Stack", and PART 10's "Suggested
+  CI Steps"; those section headings are absent from the current AI.md.
+- [ ] Resolve the Runtime Assets rule, which permits explicitly packaged
+  runtime files when Blood embedding is undocumented, against the checklist
+  requirement that all assets be embedded and the binary run alone offline.
 
 ## Release readiness
 

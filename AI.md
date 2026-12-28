@@ -150,6 +150,7 @@ security assumptions, and any exceptions.)
 
 - `AI.md` is read-only during routine work
 - `IDEA.md` is where project-specific values and product rules live
+- Internet access is available and must be used when an external or technical fact is uncertain or may have changed. Check current authoritative documentation, project sites, standards/RFCs, release notes, security advisories/CVEs, and other sources needed to verify it; ask only if a project-specific behavior choice remains undefined after checking AI.md, IDEA.md, and those sources.
 - Loader files (`CLAUDE.md`, `.claude/CLAUDE.md`) stay short and point back to `AI.md`
 - If a loader file and `AI.md` disagree, `AI.md` wins
 - `.claude/memory/` holds durable, project-specific knowledge discovered during
@@ -240,8 +241,8 @@ move product behavior into shell or another language. Blood packages may use
 native FFI only when the project explicitly declares and reviews that boundary.
 
 Use Blood package manifests and source files: `package.blood`, optional
-`workspace.blood`, `package.lock`, and `.blood` files. Do not create Blood package
-manifests, Blood toolchain files, `build.rs`, Rust module trees or Cargo configuration.
+`workspace.blood`, `package.lock`, and `.blood` files. Do not create Go or Rust
+package manifests, Rust toolchain files, `build.rs`, Rust module trees or Cargo configuration.
 
 ## ⚠️ CRITICAL: Single Executable and Linkage
 
@@ -262,8 +263,8 @@ and must not claim an independent audit.
 ## ⚠️ CRITICAL: Runtime Assets
 
 Keep source assets in the project and use a Blood-supported asset mechanism
-only after confirming it against the selected compiler. The Blood macros
-Rust asset macros and packages do not apply to Blood. Use compile-time asset inclusion only when the selected Blood compiler documents it; otherwise ship runtime assets explicitly. If the compiler cannot embed a required asset, install or serve it as a
+only after confirming it against the selected compiler. Rust asset macros and
+packages do not apply to Blood. Use compile-time asset inclusion only when the selected Blood compiler documents it; otherwise ship runtime assets explicitly. If the compiler cannot embed a required asset, install or serve it as a
 separate file and update the product's packaging and runtime requirements.
 
 ## Licensing & Features
@@ -360,8 +361,8 @@ Getting code correct on the first try is much harder than iterating with feedbac
 | CLI binary | Run the binary in the container; exercise relevant flags including `--help`/`--version`; check stdout, stderr, and exit code |
 | TUI binary | Run in the container; verify rendering, keyboard input, and screen redraw on resize/exit |
 | GUI binary | Run in the container; verify the rendered window under BOTH X11 AND Wayland forwarding (per the X11/Wayland mandate); confirm input events reach the app |
-| single executable requirement | Confirm the artifact is a single self-contained file and that it runs on a clean container with no extra runtime install |
-| Asset embedding | Confirm assets are loaded from the binary itself (not from a host path); test on a container without the source tree mounted |
+| single executable requirement | Confirm the executable and required packaged assets or libraries match the selected target guide and run without the source tree |
+| Asset handling | Confirm embedded assets use a documented Blood mechanism; confirm runtime assets are packaged at their documented paths and work without the source tree |
 | Performance change | Measure before AND after — don't assume parallelism, caching, or "cleaner" code is faster |
 | Bug fix | Reproduce the bug FIRST so you have a failing signal, then verify the fix makes it disappear; add a regression test where feasible |
 | Configuration / settings | Start the binary with the new config; verify defaults; verify validation rejects bad input with a useful error |
@@ -427,7 +428,7 @@ Getting code correct on the first try is much harder than iterating with feedbac
 
 ## Product Model
 
-This specification targets a **single-binary, fully self-contained Blood application** that may expose:
+This specification targets a **single-executable Blood application** that may expose:
 - a native GUI
 - a terminal UI (TUI)
 - a plain CLI
@@ -957,6 +958,7 @@ log:
 | `1`, `y`, `t`, `yes`, `true`, `on`, `ok`, `okay`, `enable`, `enabled`, `yep`, `yup`, `yeah`, `ja`, `aye`, `si`, `oui`, `da`, `hai`, `affirmative`, `accept`, `allow`, `grant`, `agree`, `approve`, `confirm`, `permit`, `include`, `active`, `sure`, `totally`, `always` | `0`, `n`, `f`, `no`, `false`, `off`, `disable`, `disabled`, `nope`, `nah`, `nay`, `nee`, `nix`, `nein`, `non`, `niet`, `iie`, `lie`, `negative`, `reject`, `block`, `revoke`, `deny`, `disagree`, `decline`, `cancel`, `forbid`, `exclude`, `inactive`, `noway`, `never`, `none` |
 
 - Empty or unset uses the default. An unrecognized configuration value is warned once and ignored; unrecognized input from a user is an error.
+- `NO_COLOR` is a standard non-empty sentinel, not a boolean setting: follow the non-empty rule in "NO_COLOR Support" and do not pass it through the truthy/falsey helpers.
 - **Never hardcode a boolean:** every boolean that is read (configuration, environment, flag, form field, cookie, query, prompt reply) goes through these truthy/falsey words; never compare it with a literal `yes`, `no`, `1`, `0`, `true`, `false` or `on`.
 - **`ask` is neither truthy nor falsey:** it means ask the user. A setting that offers `ask` beside the boolean words prompts, and the reply is parsed with these words; an empty reply takes the prompt's default and any other unrecognized reply asks again. Where nobody can be asked (no TTY, a service, a non-interactive run) the prompt's default applies. On a setting that does not offer it, `ask` is an invalid value.
 
@@ -994,14 +996,55 @@ log:
 | **Durations** | Largest fitting unit, at most two units, correct singular/plural: <60 s → seconds · ≥60 s → minutes · ≥60 min → hours · ≥24 h → days | `1 second` · `45 seconds` · `3 minutes` · `2 minutes 5 seconds` · `2 hours` · `1 hour 30 minutes` · `3 days 4 hours` |
 | **Sizes** | 1024 boundaries, full unit names, singular/plural, at most one decimal (drop `.0`): bytes → kilobytes → megabytes → gigabytes → terabytes | `1 byte` · `512 bytes` · `1 kilobyte` · `2.5 megabytes` · `5 gigabytes` · `1.2 terabytes` |
 | **Counts** | Locale-aware thousands separators | `12,847` |
-| **Timestamps** | Display format `%B %d, %Y at %H:%M:%S %Z` (zero-padded day) for English; another language uses its own locale layout, month names and digits (the same `format.datetime` contract as the server templates), in the local zone | `January 05, 2026 at 14:03:07 UTC` |
+| **Timestamps** | English uses %B %d, %Y at %H:%M:%S %Z in this language's formatter syntax; each locale supplies its own `format.datetime`, month names and digits, in the local zone | `January 05, 2026 at 14:03:07 UTC` |
 
 | Rule | Detail |
 |------|--------|
 | **Shared helpers** | One implementation: `format::duration()` / `format::size()` / `format::count()` in the shared/common formatting module — never per-surface ad-hoc formatting |
-| **i18n** | Unit names go through translation keys (`format.seconds_one`, `format.seconds_other`, …) with per-language plural rules — never hardcoded English unit strings |
+| **i18n** | Unit names use plurals.format.seconds with the locale's CLDR categories (Localization and Translation); never flat _one / _other keys or hardcoded English unit strings |
 | **Raw value preserved** | GUI/TUI surfaces MAY carry the machine value in a tooltip or detail view; the visible text is always the human form |
 | **Machine surfaces unchanged** | `--json`/`--plain` output and log files keep raw base units (seconds, bytes) — formatting is a presentation concern only |
+
+
+### Localization and Translation
+
+Standalone applications own this localization contract; it does not depend on SERVER.md. Every user-facing string in GUI, TUI, CLI, help, accessibility labels and notifications is translated. Machine-readable output keeps stable field names and machine values; logs keep stable event identifiers and machine timestamps.
+
+| Rule | Contract |
+|------|----------|
+| **Shipped locales** | Ship en, es, fr, de, it and ar in every application. An additional language requires its locale file, registry metadata (language code, native name, text direction and CLDR plural categories), a complete translation, and its README language-list entry in the same change. |
+| **Catalog location and shape** | Store one UTF-8 JSON catalog per language at src/common/i18n/locales/{lang}.json. Each catalog has meta fields language, name, native_name, direction and version, then stable dotted message-key objects such as common.save, errors.invalid_input, format.datetime and plurals.items. en.json defines the message-key set; every catalog has the same message keys and the same named interpolation variables. |
+| **Plural messages** | Put counted messages under plurals.{name} as objects keyed by CLDR category; never use flat keys such as seconds_one and seconds_other. English and German use one/other; Spanish, French and Italian use one/many/other; Arabic uses zero/one/two/few/many/other. other is required; zero may be added for an explicit zero-count message. Every category required by that locale is present, and every non-count placeholder is identical across categories and locales. Example: plurals.items.one = "{count} item", plurals.items.other = "{count} items"; Arabic supplies all six categories. |
+| **Date and time** | Every locale defines format.date, format.time and format.datetime using the formatter syntax of the selected Blood date/time API. The project's SPEC.md records that API and its formatter syntax as implementation choices; IDEA.md records only the user-visible date/time behavior. Locale files supply the localized layout, month names, digits and day-period words; app output uses the user's local time zone (TZ when valid, otherwise the operating-system zone). Machine-readable timestamps remain RFC 3339 UTC. |
+| **Log event identifiers** | Each stable operational event has an `event_id` field with a fixed, lowercase, dot-separated identifier such as `config.load_failed` or `auth.login_rejected`. Define identifiers once in the shared logging module or its event catalog; do not derive them from message text, user input or localized strings, and do not reuse an identifier for a different event. Include the identifier on startup/shutdown, configuration, security, and persistent-state events; ordinary diagnostic traces need no identifier. |
+| **Translation changes** | Add, change or remove a message in en.json and update the same key in every shipped locale in that change. Translate the meaning rather than copying English wording; preserve named placeholders and required plural categories. A missing key is a validation failure, not a user-visible key name or silent empty string. |
+
+~~~json
+{
+  "meta": {
+    "language": "en",
+    "name": "English",
+    "native_name": "English",
+    "direction": "ltr",
+    "version": "1.0.0"
+  },
+  "format": {
+    "datetime": "%B %d, %Y at %H:%M:%S %Z"
+  },
+  "plurals": {
+    "items": {
+      "one": "{count} item",
+      "other": "{count} items"
+    }
+  }
+}
+~~~
+
+format.datetime uses the equivalent Go reference-time layout in Go catalogs; the JSON structure and message meaning remain the same across languages.
+
+### Translating
+
+When adding or changing user-facing copy, update every locale catalog in the same change. Reviewers check that the translation preserves meaning, placeholders, plural categories, accessibility labels and date/time layout. A native-speaker review is welcome and does not block a change; the application test gate validates locale-file presence, message-key parity, placeholder parity and required CLDR categories.
 
 ## NO_COLOR Support
 
@@ -1224,6 +1267,11 @@ The current Blood documentation does not define a line-functional test results o
 threshold flag. Do not claim numeric line coverage. Keep a route and behavior
 inventory so reviewers can see which requirements have explicit tests.
 
+Timestamp and Unix-time conversion tests MUST use 64-bit values and cover epoch
+seconds `2147483647`, `2147483648`, `2208988800`, and `253402300799`; verify
+parsing, formatting, and serialization preserve each value. These unit tests run
+in the normal `blood test` gate.
+
 ## Integration and Binary Checks
 
 Run Blood checks and tests in Docker. Run any produced executable inside the
@@ -1307,6 +1355,8 @@ release and artifact mechanisms.
 
 ## Blood Build Jobs
 
+**Workflow shell context safety:** In GitHub Actions, Gitea Actions and Forgejo Actions, pass every `github.*` value used by a `run:` script through that step's `env:` map and use the shell variable. Never interpolate a context expression directly into shell text. Provider expressions in YAML fields such as `if:`, `with:` and `env:` remain valid.
+
 Build, lint, test, and release jobs run in `casjaysdev/blood:latest`. Do not
 install Rust or use a Rust setup action. The project pins its Blood compiler in
 `package.blood` or `workspace.blood` and pins dependencies in `package.lock`.
@@ -1325,8 +1375,16 @@ project-scoped temp directory; never commit it.
 
 ## Security and Dependency Checks
 
-Run provider-native secret scanning, workflow policy checks, and container
-image scanning when the project ships a container image. `blood pkg lock
+Run provider-native secret scanning and workflow policy checks. The workflow
+policy covers full commit-SHA action references and every pulled image in
+provider workflow `image` declarations, services, Jenkins `docker.image(...)`,
+`docker://` actions and Dockerfile `FROM` lines; image references use
+`name@sha256:` plus 64 hexadecimal digits. The only mutable image exception is
+`casjaysdev/blood:latest` in the Blood toolchain jobs required by this
+specification. A `docker://` action follows the digest rule rather than the
+commit-SHA rule; local build tags and published output tags are not pulled
+images. Run container image scanning when the project ships a container image.
+`blood pkg lock
 --offline` validates the pinned package graph; it is not a dependency
 vulnerability or license scanner. Do not add Cargo Audit, Cargo Deny, Tarpaulin,
 `Rust cargo-llvm-cov tool`, Cargo SBOM tooling, Rust target setup, or invented Blood
@@ -1340,11 +1398,30 @@ independent audit.
 ## Releases
 
 A release workflow validates the tag, runs the Blood checks, builds every
-project-declared target in `casjaysdev/blood:latest`, and publishes the exact
-outputs with checksums. Generate an SBOM or artifact attestation only with a
-verified external tool or provider feature; never claim an artifact that was
-not produced. After a push, inspect the provider's actual CI run and resolve
+project-declared target in casjaysdev/blood:latest, and publishes the exact
+outputs with checksums to the hosting provider's release page. Jenkins
+publishes to that same provider release API; keeping artifacts only in Jenkins
+is not a release. Generate an SBOM or artifact attestation only with a verified
+external tool or provider feature; never claim an artifact that was not
+produced. After a push, inspect the provider's actual CI run and resolve
 failures before reporting completion.
+
+| Provider | Credential | Minimum permission |
+|----------|------------|--------------------|
+| GitHub Actions | GITHUB_TOKEN supplied to the job | contents: write only on the release job; add id-token: write and attestations: write only for GitHub artifact attestation |
+| Gitea Actions | Repository secret `GITEA_RELEASE_TOKEN` | Use a repository-scoped token with the minimum release write permission supported by the instance; a built-in job token is acceptable only when the instance grants it release API write access |
+| Forgejo Actions | Repository secret FORGEJO_RELEASE_TOKEN | A token limited to the one repository with write:repository scope; do not use the job token for release API writes |
+| GitLab CI | CI_JOB_TOKEN with the native release: job keyword | No separately stored release token; when a job calls the Releases API directly, use a project access token with api scope |
+| Jenkins | Secret-text credential selected by `JENKINS_RELEASE_CREDENTIAL_ID`: `github-release-token`, `gitea-release-token`, `forgejo-release-token` or `gitlab-release-token` | The credential matches the hosting provider and has only the permission listed for that provider. Package publishing and an optional external registry each use separate `JENKINS_PACKAGE_CREDENTIAL_ID` and `JENKINS_EXTERNAL_REGISTRY_CREDENTIAL_ID` selectors; `DOCKER_TOKEN` is a bound secret environment variable, never a credential ID. |
+
+No release credential grants write permission to pull-request jobs. Jenkins uses its
+provider credential only in the tag-gated Release stage and uploads the same
+assets the provider-native workflow publishes. Publish checksums and any
+generated SBOM with the release. Provenance is attached only when the CI
+identity can produce a verifiable provider-native or Sigstore attestation; use
+the CI identity/OIDC permission for attestation, never the release-upload
+token. If the provider or Jenkins identity has no supported attestation path,
+publish the release without claiming provenance.
 
 # PART 11: DOCUMENTATION & LICENSE
 
@@ -1455,7 +1532,7 @@ Never use a GitHub Actions badge for a GitLab or Gitea project — the CI badge 
 | **Per-record provenance** | When records come from several sources, every record or file carries a `source` key that names its entry in the third-party notices |
 | **Unknown or unusable terms** | Content with no stated license, a license that forbids redistribution, a site that forbids scraping, or an unknown origin is NOT embedded. The project asks the user instead of guessing |
 | **Generated content** | It counts as the project's own only when the user says so, and is never presented with an invented source |
-| **Project translations** | Strings translated for the project under the localization rule (by the AI or a human translator, I18N & A11Y → "Translating") are the project's own work and need no source record; a human translator's pull request is under the project license. A translation copied from another project, a service or a third-party catalogue is third-party content and follows every row above |
+| **Project translations** | Strings translated for the project under the localization rule (by the AI or a human translator, "Localization and Translation" → "Translating") are the project's own work and need no source record; a human translator's pull request is under the project license. A translation copied from another project, a service or a third-party catalogue is third-party content and follows every row above |
 
 ## Licensing Policy
 
@@ -1546,11 +1623,11 @@ The generated region is regenerated on every dependency change. The hand-written
 
 Embedded license data MUST be reachable by the user at runtime, not just shipped in the source repo:
 
-- **CLI**: `--licenses` (alias: `--credits`) prints the full embedded `LICENSE.md` to stdout
+- **CLI**: `--licenses` (alias: `--credits`) prints the full `LICENSE.md` from a verified embedded resource or the documented packaged runtime asset to stdout
 - **TUI**: a "Licenses" / "Credits" entry in the help / about screen, scrollable
 - **GUI**: an "About → Open Source Licenses" entry that opens a scrollable view of the full text
 
-All three surfaces read the same `LICENSE.md` blob embedded at compile time via a verified Blood asset mechanism (PART 0 → "Runtime Assets"). The version, commit ID, and build date (derived from `BUILD_EPOCH` via `build_date()`, PART 6) are shown alongside.
+All three surfaces read the same `LICENSE.md` content, embedded only through a verified Blood asset mechanism or loaded from the documented packaged runtime asset (PART 0 → "Runtime Assets"). The version, commit ID, and build date (derived from `BUILD_EPOCH` via `build_date()`, PART 6) are shown alongside.
 
 ### CI Gate (mandatory)
 
@@ -1600,23 +1677,23 @@ Drift between `package.lock` and the generated section of `LICENSE.md` is a CI f
 ## Implementation Checklist
 
 - [ ] `ci.yml` and `release.yml` use `container: image: casjaysdev/blood:latest` — no `ensure-build-image` pre-flight, no `build-toolchain.yml`
-- [ ] Core logic is shared across GUI/TUI/CLI
-- [ ] Runtime mode auto-detect follows GUI → TUI → CLI priority
-- [ ] GUI is not auto-selected in SSH/MOSH/remote-shell contexts
+- [ ] Core logic is shared across the GUI, TUI and CLI surfaces declared in IDEA.md
+- [ ] Runtime mode auto-detect follows GUI → TUI → CLI priority among the surfaces declared in IDEA.md
+- [ ] If GUI is declared, it is not auto-selected in SSH/MOSH/remote-shell contexts
 - [ ] If GUI is in scope, both X11 and Wayland backends are supported and runtime-selected
 - [ ] GUI display support uses documented Blood packages for each required backend; runtime dependencies are recorded for shipped artifacts
-- [ ] TUI is avoided for `TERM=dumb`, non-TTY, and plain-output contexts
-- [ ] CLI works for non-interactive/scripted use
-- [ ] `--shell completions` and `--shell init` work in every supported shell (CLI surface), and completion works in any position and order
+- [ ] If TUI is declared, it is avoided for `TERM=dumb`, non-TTY, and plain-output contexts
+- [ ] If CLI is declared, it works for non-interactive/scripted use
+- [ ] If CLI is declared, `--shell completions` and `--shell init` work in every supported shell, and completion works in any position and order
 - [ ] Privilege escalation is optional and explicit-request only
 - [ ] Config/data/cache/log paths use per-user defaults unless system scope was explicitly requested
 - [ ] One stable temp root is `${TMPDIR:-$HOME/.local/tmp}/{project_org}/{internal_name}/`; build, test, and CI reuse the canonical Blood caches, and run-specific children are removed after use
-- [ ] All assets (fonts, icons, themes, default config, schemas, locales) are embedded at compile time
+- [ ] All required runtime assets are packaged for offline use; embed them only through a Blood mechanism verified for the selected compiler
 - [ ] Dependencies are pure Blood where a viable pure-Blood package exists (PART 5 → "Pure-Blood Library Stack"); native FFI boundaries are justified in IDEA.md and reviewed
 - [ ] `blood pkg info <package>` was reviewed — no surprise transitive `*-sys` dependencies
 - [ ] Every AGPL code dependency has the required license review and scoped exception; `distribution_license` reflects the actual application distribution license only when that license changes (PART 11 → "License Compliance")
-- [ ] User-visible licenses surface exists: CLI `--licenses`, TUI "Licenses" entry, GUI "About → Open Source Licenses" — all reading the same embedded `LICENSE.md`
-- [ ] App runs end-to-end from the binary alone on an air-gapped machine — no first-run downloads
+- [ ] Each declared interactive surface exposes licenses: CLI `--licenses`, TUI "Licenses" entry, GUI "About → Open Source Licenses" — all reading the same `LICENSE.md` content through verified embedding or its documented packaged runtime path
+- [ ] App runs end-to-end without network access or first-run downloads, with every required runtime asset packaged for the target
 - [ ] No plugin or runtime extension loading from disk unless IDEA.md defines a hardened plugin contract
 - [ ] `release.txt` / `site.txt` precedence is preserved
 - [ ] Docs and examples use blood/Blood terminology — wrapped in Docker invocations
@@ -1641,10 +1718,9 @@ Do not delegate this gate: lint-agent reports do not count. Fix every finding an
 rerun the lint gate until it passes.
 
 - [ ] `blood lint` (Docker-wrapped)
-- [ ] `blood lint` (Docker-wrapped)
 - [ ] `blood test` (Docker-wrapped)
 - [ ] `blood check` (Docker-wrapped)
-- [ ] `blood pkg lock` validates the pinned package graph (Docker-wrapped)
+- [ ] `blood pkg lock` completes and the resulting `package.lock` is committed (Docker-wrapped)
 - [ ] `manual license inventory review` output matches the generated region of `LICENSE.md` (Docker-wrapped diff check)
 - [ ] If GUI is in scope: smoke test exercised under both X11 and Wayland forwarding
 - [ ] New behavior includes tests where practical
@@ -1664,14 +1740,14 @@ rerun the lint gate until it passes.
 - [ ] Official site comes from `site.txt` when present
 - [ ] Release notes match actual changes
 - [ ] Aggregate `sha256.txt` and `sha512.txt` manifests are published as release assets, covering every other artifact and excluding both manifests from their lists
-- [ ] Each release artifact is a single Blood executable — no companion `.so` / `.dylib` / `.dll` / asset bundle
-- [ ] Static-linkage check (`ldd` / `otool -L` / `dumpbin /dependents`) was run and recorded for every published target
+- [ ] Each release includes the Blood executable and every required runtime asset or library documented for its target
+- [ ] Target dependencies and required runtime assets were inspected with tools supported by the selected Blood target guide
 - [ ] `LICENSE.md` regenerated and committed if `package.lock` changed; CI license-drift check is green
 - [ ] Release materials accurately identify the project license and separately licensed components; required copyleft, source, relinking, replacement, and notice obligations are met
-- [ ] Artifact filenames follow `{project_name}-{platform}-{arch}{.ext}` with `-musl`/vendor/ABI tokens stripped
-- [ ] Artifacts cover the supported target matrix declared in IDEA.md (defaults: `{project_name}-linux-{amd64,arm64}`, `{project_name}-windows-{amd64,arm64}.exe`, `{project_name}-darwin-{amd64,arm64}`)
+- [ ] Artifact filenames identify the project and exact documented target without stripping ABI or vendor information
+- [ ] Artifacts cover the supported target matrix declared in IDEA.md (default: `{project_name}-linux-{amd64,arm64}`; publish other documented targets only when CI builds and smoke-tests them)
 - [ ] Publish an SBOM only when CI is configured with a verified external generator; do not claim an SBOM otherwise
-- [ ] Packaging metadata matches supported GUI/TUI/CLI surfaces
+- [ ] Packaging metadata matches the GUI/TUI/CLI surfaces declared in IDEA.md
 
 ## Red Flags (Stop and Ask Human)
 
@@ -1680,8 +1756,8 @@ rerun the lint gate until it passes.
 - privileged/system-wide action is needed but was not explicitly requested
 - licensing or security policy conflict cannot be resolved from the spec
 - requested behavior contradicts documented product scope in IDEA.md
-- a proposed dependency would force a non-Blood source file into the build, dynamic linking into the release binary, or a runtime asset alongside the binary
-- a feature request implies shipping multiple files, an installer-only flow, or a first-run download
+- a proposed dependency would force a non-Blood source file into the build or an undocumented runtime library/asset into the release package
+- a feature request implies a first-run download
 - a proposed GUI toolkit only supports X11 or only supports Wayland — not both
 - a proposed AGPL or unlisted-license code dependency — review its exact integration and obligations before adding it; independently bundled content follows the item-level provenance and license rules (PART 11 → "License Compliance")
 
@@ -1690,10 +1766,10 @@ rerun the lint gate until it passes.
 A compliant Blood project following this specification:
 - is driven by `IDEA.md` project variables while `AI.md` stays read-only
 - preserves the governance/documentation discipline of this specification
-- models a single-binary, fully self-contained Blood application built around GUI / TUI / CLI surfaces (plus the conditional RFC protocol daemon mode of PART 14 and the conditional local client/server IPC mode of PART 2)
+- models a single-executable Blood application built around GUI / TUI / CLI surfaces (plus the conditional RFC protocol daemon mode of PART 14 and the conditional local client/server IPC mode of PART 2)
 - ships exclusively Blood source code (small Docker shell helpers excepted)
 - produces one default Blood executable per target with required assets packaged; when IDEA.md declares a GUI, it also produces the separate GUI artifact
-- runs end-to-end from the binary alone on an air-gapped machine
+- runs end-to-end without network access or first-run downloads, with every required runtime asset packaged for the target
 - supports both X11 and Wayland on Linux/BSD when GUI is in scope
 - builds, tests, and runs only inside the project's Docker image — never on the host
 - auto-selects GUI, then TUI, then CLI using environment-aware detection
@@ -1997,7 +2073,7 @@ maintainer_email: jane@example.com
 - Symlinks are created relative to the dotfiles repo so the home directory remains portable
 
 **Platform constraints:**
-- POSIX-style filesystem operations; Windows support uses real NTFS symlinks via `std::os::windows::fs::symlink_file` / `symlink_dir` (not junctions — a separate reparse-point mechanism), which require Developer Mode or elevated privileges to create
+- POSIX-style filesystem operations; if the selected Blood version supports NTFS symlinks, use its documented filesystem APIs. Creating them requires Developer Mode or elevated privileges; junctions are a separate mechanism.
 
 **Trust boundaries & abuse cases:**
 - Repo contents are the user's own but treated as untrusted path input: every target path is validated to resolve inside `$HOME`
@@ -2131,6 +2207,7 @@ daemon:
 ## Protocol Logging
 
 - Transaction logs use the protocol community's de-facto standard format where one exists (HTTP → Apache combined by default; FTP → xferlog; SMTP → per-message queue/delivery lines); otherwise structured text
+- Protocol-format requirements do not override "Secrets and Sensitive Data": redact personal or secret values before serialization while retaining the required record shape and field order. Use the format's missing-value marker for redacted fields. For Apache combined logs, do not write client IP addresses, credentials, cookies, request bodies, raw query values, or personal path segments; retain only a safe method and normalized route in the request field, or `"-"` when no safe target can be produced. Write `"-"` for Referer and User-Agent.
 - Same rotation/retention schema as PART 7 logging
 - The wire is a machine surface: protocol bytes are exactly what the RFC prescribes — the human-readable formatting rules of PART 7 apply to CLI/status/TUI/GUI output only, never to wire output
 
