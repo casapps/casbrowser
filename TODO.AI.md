@@ -26,10 +26,11 @@ must precede shipping codec, DRM, and VPN integrations.
   universal CLI flags, shell completion and initialization, output and color
   rules, theme tokens, and rotating application/error logs from AI.md PARTS 3,
   4, and 7.
-- [ ] Add the GitHub CI and release workflows, immutable action pins, Renovate
-  configuration, security checks, supported-target builds, artifact checksums,
-  least-privilege release credentials, and release validation required by
-  AI.md PART 10.
+- [ ] Run and resolve the GitHub CI and release workflows on native x64 and
+  arm64 runners; verify the published artifact checksums and release flow.
+- [ ] Complete automated Renovate updates for Blood package-lock entries. The
+  current custom manager tracks `package.blood`'s toolchain version, while
+  `package.lock` still needs a verified Blood-aware update path.
 - [ ] Complete package, asset, and container distribution setup, including
   verified runtime dependencies, Docker workflows, X11/Wayland smoke support,
   and only the targets that the pinned Blood compiler can build and test.

@@ -40,6 +40,24 @@ Keep experimental features independently discoverable and configurable. They
 must not silently change stable page behavior. Record support, unsupported
 cases, and test results for each feature.
 
+## Blood runtime feasibility
+
+The package pins Blood 0.0.25. CasBrowser's current dependency graph provides
+HTTP/TLS, terminal, TUI, and UI color tokens. The current application can build
+and run its CLI and TUI, but it has no native X11 or Wayland GUI backend, no
+JavaScript runtime, and no CSS cascade, layout, or page-painting engine. Those
+remain project-owned engine and platform work; the application must not embed a
+third-party browser engine. The Blood project describes the pinned release as
+early pre-alpha and its TLS/cryptography as unaudited, so CasBrowser is not
+ready for sensitive browsing and makes no independent audit claim.
+
+The native linux-x64 release build succeeds with the pinned image. The
+linux-arm64 cross-build cannot link in the x64 image because it lacks an
+aarch64 glibc sysroot. The pinned image publishes an arm64 variant, so CI uses
+a native GitHub-hosted arm64 runner for that target. A local arm64 emulation
+attempt did not produce output and was stopped; the CI job is the pending
+verification for native arm64 builds.
+
 ## Conformance gates
 
 - Use Web Platform Tests for HTML, CSS, DOM, URL, and browser-platform
@@ -64,3 +82,6 @@ cases, and test results for each feature.
 - [Web platform updates in November 2026](https://web.dev/blog/web-platform-11-2026)
 - [Web Platform Tests documentation](https://web-platform-tests.org/)
 - [TC39 Test262](https://github.com/tc39/test262)
+- [Blood releases and toolchain status](https://github.com/anomalyco/blood/releases)
+- [Blood supported build targets](https://github.com/anomalyco/blood/blob/dev/docs/targets.md)
+- [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
