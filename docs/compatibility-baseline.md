@@ -42,14 +42,26 @@ cases, and test results for each feature.
 
 ## Blood runtime feasibility
 
-The package pins Blood 0.0.25. CasBrowser's current dependency graph provides
-HTTP/TLS, terminal, TUI, and UI color tokens. The current application can build
-and run its CLI and TUI, but it has no native X11 or Wayland GUI backend, no
-JavaScript runtime, and no CSS cascade, layout, or page-painting engine. Those
-remain project-owned engine and platform work; the application must not embed a
-third-party browser engine. The Blood project describes the pinned release as
-early pre-alpha and its TLS/cryptography as unaudited, so CasBrowser is not
-ready for sensitive browsing and makes no independent audit claim.
+The package pins Blood 0.0.25. CasBrowser's dependency graph now includes
+HTTP/TLS, terminal, TUI, the native `ui` and `ui.app` packages, and the
+first-party WHATWG character-reference decoder. The GUI displays the shared
+page extraction in a native window, but its browser controls are not
+implemented. HTML parsing remains partial; CasBrowser still has no JavaScript
+runtime, CSS layout, or page-painting engine, and it does not embed a
+third-party browser engine.
+
+The pinned Blood package catalog does not include a JavaScript runtime. The
+`javascript` package lookup is absent, so standards-complete JavaScript and
+DOM execution remain project-owned work in Blood; the browser must not
+substitute a restricted scripting interpreter for ECMAScript compatibility.
+
+Blood's pinned `ui` package provides Linux X11 and Wayland host code, but a
+Linux window also needs Vulkan, `wgpu-native` v29, and development packages for
+Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig. The current Blood
+toolchain image does not provide the renderer or those headers, so the GUI
+build has not been verified on either desktop backend. The application is not
+ready for sensitive browsing; Blood describes its TLS and cryptography as
+unaudited, and CasBrowser makes no independent audit claim.
 
 The native linux-x64 release build succeeds with the pinned image. The
 linux-arm64 cross-build cannot link in the x64 image because it lacks an
@@ -83,5 +95,7 @@ verification for native arm64 builds.
 - [Web Platform Tests documentation](https://web-platform-tests.org/)
 - [TC39 Test262](https://github.com/tc39/test262)
 - [Blood releases and toolchain status](https://github.com/anomalyco/blood/releases)
+- [Blood native UI package at v0.0.25](https://github.com/anomalyco/blood/blob/v0.0.25/pkg/ui/README.md)
+- [Blood package catalog](https://github.com/anomalyco/blood/blob/v0.0.25/pkg/README.md)
 - [Blood supported build targets](https://github.com/anomalyco/blood/blob/dev/docs/targets.md)
 - [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

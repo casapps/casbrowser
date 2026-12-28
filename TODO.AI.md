@@ -13,16 +13,18 @@ must precede shipping codec, DRM, and VPN integrations.
   optional guided setup and complete advanced configuration for power users.
 - [ ] Generate the third-party license inventory from `package.lock`, runtime
   container/base-image packages, and the shipped-asset inventory; preserve
-  upstream notices, add user-visible license screens, and gate the inventory
-  against dependency and asset changes.
+  upstream notices for included dependency files and native UI sources, add
+  user-visible license screens, and gate the inventory against dependency and
+  asset changes.
 - [ ] Implement Blood localization for English, Spanish, French, German,
   Italian, and Arabic with synchronized JSON catalogs, named-placeholder and
   CLDR plural validation, localized date/time formatting, and translated GUI,
   TUI, CLI, help, accessibility, and notification text.
-- [ ] Implement and test runtime mode selection, per-user paths, layered config,
-  universal CLI flags, shell completion and initialization, output and color
-  rules, theme tokens, and rotating application/error logs from AI.md PARTS 3,
-  4, and 7.
+- [ ] Complete runtime behavior from AI.md PARTS 3, 4, and 7: desktop GUI
+  auto-detection and backend fallback, universal CLI flags, built-in shell
+  completion and initialization, output and color rules, full theme tokens,
+  and rotating application/error logs. UI mode precedence and Linux per-user
+  path resolution are implemented.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The
@@ -30,7 +32,9 @@ must precede shipping codec, DRM, and VPN integrations.
   `package.lock` still needs a verified Blood-aware update path.
 - [ ] Complete package, asset, and container distribution setup, including
   verified runtime dependencies, Docker workflows, X11/Wayland smoke support,
-  and only the targets that the pinned Blood compiler can build and test.
+  and only the targets that the pinned Blood compiler can build and test. The
+  Blood 0.0.25 `ui` backend also needs Vulkan, `wgpu-native` v29, and Linux
+  development headers that are absent from the current build/runtime images.
 - [ ] Define the everyday browser capability inventory behind the Chrome and
   Firefox parity target, including tabs and windows, session restore, history,
   address-bar behavior, find and zoom, printing, profile management, and
@@ -94,14 +98,11 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI.
-- [ ] Implement Auto, Dark, and Light appearance modes plus 12 dark palettes
-  (Onyx, Graphite, Midnight Navy, Twilight Purple, Deep Space, Ocean, Forest,
-  Ember, Burgundy, Teal, Solarized Dark, High Contrast Dark) and 12 light
-  palettes (Snow, Paper, Warm Ivory, Cloud, Silver Slate, Sky, Lavender, Rose,
-  Seafoam, Sage, Solarized Light, High Contrast Light). Keep page rendering
-  independent from browser chrome themes and validate palettes against WCAG 2.2
-  AA contrast, text scaling, keyboard focus, non-color state cues, and reduced
-  motion.
+- [ ] Implement GUI appearance controls and platform-aware Auto mode, then
+  validate GUI themes for WCAG 2.2 AA contrast, text scaling, keyboard focus,
+  non-color state cues, and reduced motion. The TUI already supports the 12
+  named dark and 12 named light palettes, and its semantic foreground roles
+  pass the 4.5:1 contrast check against all palette surfaces.
 - [ ] Implement the built-in feature equivalents identified from current
   Chrome and Firefox extension rankings, using open-source and self-hostable
   integrations where available: PDF/document tools; malware and URL
@@ -114,9 +115,9 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Add built-in SSO interoperability for authentik, Keycloak, FreeIPA, and
   on-premises Active Directory/domain environments using supported standard
   authentication protocols.
-- [ ] Add GUI/TUI settings and a noninteractive CLI path for changing the
-  selected search provider and validating custom search templates after first
-  run.
+- [ ] Add GUI/TUI settings for changing the selected search provider and
+  validating custom search templates after first run. Noninteractive CLI
+  configuration is implemented.
 - [ ] Add Cloudflare DNS over HTTPS as the default and selectable Quad9,
   Google, custom, and CasjaysDev Pi-hole resolver profiles. Add the RedXT
   profile only after its DNS endpoint is deployed and verified.
