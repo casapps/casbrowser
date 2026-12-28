@@ -23,8 +23,9 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Complete runtime behavior from AI.md PARTS 3, 4, and 7: desktop GUI
   auto-detection and backend fallback, universal CLI flags, built-in shell
   completion and initialization, output and color rules, full theme tokens,
-  and rotating application/error logs. UI mode precedence and Linux per-user
-  path resolution are implemented.
+  and rotating application/error logs. UI mode precedence, Linux per-user path
+  resolution, and position-independent `--help`/`--version` recognition are
+  implemented; the remaining CLI and runtime behavior is unimplemented.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The
@@ -56,7 +57,9 @@ must precede shipping codec, DRM, and VPN integrations.
   project-owned work.
 - [ ] Design the Blood-owned browser engine architecture, including parser,
   DOM, JavaScript runtime, CSS cascade/layout, painting, networking, storage,
-  media, process isolation, and resource limits.
+  media, process isolation, and full resource limits. Buffered page fetches now
+  reject URL userinfo, follow at most 10 redirects without HTTPS downgrade, and
+  cap each response at 64 MiB; broader engine and configurable limits remain.
 - [ ] Define GUI and TUI rendering behavior over the shared engine, including
   terminal input, scrolling, forms, canvas, graphics, and accessibility.
 - [ ] Specify accessible interaction requirements for the full browser UI and
@@ -92,9 +95,12 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Implement compatibility-first privacy and blocking defaults, core browser
   security protections, per-site controls, adjustable protection strength, and
   safe filter-list management without extension loading.
-- [ ] Define and verify the default privacy, cookie, permission, certificate,
-  and site-compatibility behavior so ordinary sites work out of the box while
-  advanced users can configure each available protection.
+- [ ] Define and verify default cookie, permission, certificate, and
+  site-compatibility behavior so ordinary sites work out of the box while
+  advanced users can configure each protection. URL userinfo is rejected at
+  fetch and redirect boundaries, direct navigation, page links, bookmarks, and
+  search templates; redirect downgrade and loop limits are enforced. Cookie,
+  permission, certificate, and broader site-compatibility behavior remains.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI.

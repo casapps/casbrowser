@@ -15,7 +15,9 @@ does not yet run page JavaScript.
 
 The current implementation fetches HTTP or HTTPS through Blood's HTTP/TLS
 packages and uses a partial Blood HTML tokenizer and tree builder to extract
-page titles, visible text, list-item markers, and visible anchor destinations.
+page titles, visible text, numbered ordered-list items, bulleted unordered-list
+items, and visible anchor destinations. Hidden ordered-list items do not consume
+a displayed number.
 CSS support covers inline declarations and embedded style rules with basic
 element, class, ID, and attribute selectors; it does not implement general CSS
 layout. The TUI displays the
@@ -23,6 +25,10 @@ title, text, URL, and visible link destinations in a scrollable terminal
 screen. `n` selects the next link, `o` opens it, `b` and `f` move backward and
 forward through visited pages, `l` shows the license document, and `q` closes
 the TUI. Link navigation resolves relative URLs and only opens HTTP or HTTPS.
+URLs with embedded username/password userinfo are rejected at the network
+boundary and before navigation, bookmark storage, or search-provider use.
+Page fetches follow at most 10 HTTP redirects, refuse HTTPS-to-HTTP downgrade,
+and cap each response at 64 MiB while the renderer buffers document text.
 Startup validates the packaged English, Spanish, French, German, Italian, and
 Arabic locale catalogs.
 
