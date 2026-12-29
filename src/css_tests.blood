@@ -1,0 +1,55 @@
+namespace casbrowser.css
+
+test "inline CSS declarations trim names and values" {
+    let declarations = parse_declarations(" color : red ; display: none; invalid ; ")
+    assert property(declarations, "color").unwrap_or("") == "red"
+    assert property(declarations, "display").unwrap_or("") == "none"
+    assert property(declarations, "invalid").is_none()
+}
+
+test "later CSS declarations replace earlier values" {
+    let declarations = parse_declarations("color: red; color: blue")
+    assert property(declarations, "color").unwrap_or("") == "blue"
+}
+
+test "CSS declaration splitting respects strings and function arguments" {
+    let declarations = parse_declarations("content: 'a;b:c'; background: url(data:image/svg+xml,a;b:c)")
+    assert property(declarations, "content").unwrap_or("") == "'a;b:c'"
+    assert property(declarations, "background").unwrap_or("") == "url(data:image/svg+xml,a;b:c)"
+}
+
+test "CSS property names are ASCII case-insensitive and important values win" {
+    let declarations = parse_declarations("COLOR: red; color: blue; Color: green !important; color: black")
+    assert property(declarations, "color").unwrap_or("") == "green"
+}
+
+test "stylesheet parser splits selector lists and applies simple selector matching" {
+    let rules = parse_stylesheet("p.note, #notice { display: none } .visible { display: block }")
+    assert rules.len() == 3
+    assert matches_simple_selector("p.note", MatchContext { tag: "p", id: "", classes: "note secondary", attributes: "p class='note secondary'" })
+    assert matches_simple_selector("#notice", MatchContext { tag: "div", id: "notice", classes: "", attributes: "div id='notice'" })
+    assert !matches_simple_selector("p.note", MatchContext { tag: "div", id: "", classes: "note", attributes: "div class='note'" })
+    assert !matches_simple_selector(".note", MatchContext { tag: "p", id: "", classes: "noted", attributes: "p class='noted'" })
+}
+
+test "CSS attribute selectors match presence and standard string operators" {
+    let context = MatchContext {
+        tag: "a",
+        id: "download-link",
+        classes: "action primary",
+        attributes: "a id='download-link' class='action primary' download href='/files/report.pdf' title='Save report'",
+    }
+    assert matches_simple_selector("a[download]", context)
+    assert matches_simple_selector("#download-link[href^='/files/']", context)
+    assert matches_simple_selector(".action[class~='primary']", context)
+    assert matches_simple_selector("[href$='.pdf'][title*='report']", context)
+    assert !matches_simple_selector("[href='https://example.org/']", context)
+}
+
+test "computed CSS follows specificity, source order, and important priority" {
+    let rules = parse_stylesheet("p { display: block } .hidden { display: none } #visible { display: block } .hidden { display: block !important }")
+    let context = MatchContext { tag: "p", id: "", classes: "hidden", attributes: "p class='hidden'" }
+    assert computed_property(rules.view_of(), "", context, "display").unwrap_or("") == "block"
+    let context = MatchContext { tag: "p", id: "visible", classes: "hidden", attributes: "p id='visible' class='hidden'" }
+    assert computed_property(rules.view_of(), "display: none", context, "display").unwrap_or("") == "block"
+}

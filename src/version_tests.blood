@@ -1,0 +1,6 @@
+namespace casbrowser.version_info
+
+test "build metadata reports version, commit, and build date" {
+    let data = "{\"version\":\"0.1.0\",\"commit\":\"abc1234\",\"build_epoch\":1798416000,\"build_date\":\"2026-12-27\"}"
+    assert summary(data, Labels { version: "Version:", commit: "Commit:", build_date: "Build date:" })? == "Version: 0.1.0\nCommit: abc1234\nBuild date: 2026-12-27"
+}

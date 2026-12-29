@@ -1,0 +1,245 @@
+namespace casbrowser.css
+
+pub struct Declarations {
+    values: Map<str, DeclarationValue>,
+}
+
+pub struct Rule {
+    pub selector: str,
+    declarations: Declarations,
+}
+
+pub struct MatchContext {
+    pub tag: str,
+    pub id: str,
+    pub classes: str,
+    pub attributes: str,
+}
+
+struct DeclarationValue {
+    value: str,
+    important: bool,
+}
+
+fn find_delimiter(source: str, start: u64, delimiter: u8) -> Option<u64> {
+    let cursor = start
+    let quote = 0u8
+    let depth = 0u64
+    while cursor < source.len() {
+        let byte = source.byte(cursor)
+        if quote != 0u8 {
+            if byte == 92u8 {
+                cursor = cursor + 2
+                continue
+            }
+            if byte == quote { quote = 0u8 }
+            cursor = cursor + 1
+            continue
+        }
+        if byte == 47u8 && cursor + 1 < source.len() && source.byte(cursor + 1) == 42u8 {
+            cursor = cursor + 2
+            while cursor + 1 < source.len() && !(source.byte(cursor) == 42u8 && source.byte(cursor + 1) == 47u8) {
+                cursor = cursor + 1
+            }
+            cursor = if cursor + 1 < source.len() { cursor + 2 } else { source.len() }
+            continue
+        }
+        if byte == 34u8 || byte == 39u8 { quote = byte }
+        else if byte == 40u8 || byte == 91u8 { depth = depth + 1 }
+        else if (byte == 41u8 || byte == 93u8) && depth > 0 { depth = depth - 1 }
+        else if byte == delimiter && depth == 0 { return .Some(cursor) }
+        cursor = cursor + 1
+    }
+    .None
+}
+
+fn insert_declaration(mut values: Map<str, DeclarationValue>, part: str) {
+    let colon = find_delimiter(part, 0, 58u8) ?? 0u64
+    if colon == 0u64 || colon >= part.len() { return }
+    let property = std.text.ascii_lower_str(part[0..colon].trim())
+    let raw_value = part[colon + 1..].trim()
+    if property.is_empty() || raw_value.is_empty() { return }
+    let lowered = std.text.ascii_lower_str(raw_value)
+    let is_important = lowered.ends_with("!important")
+    let value = if is_important { raw_value[0..raw_value.len() - 10].trim().clone() } else { raw_value.clone() }
+    if value.is_empty() { return }
+    let current = values.lookup(property)
+    let can_replace = match current {
+        .Some(existing) => !existing.important || is_important,
+        .None => true,
+    }
+    if can_replace { values.insert(property, DeclarationValue { value, important: is_important }) }
+}
+
+pub fn parse_declarations(source: str) -> Declarations {
+    let values = Map.new<str, DeclarationValue>()
+    let start = 0u64
+    while start < source.len() {
+        let end = find_delimiter(source, start, 59u8) ?? source.len()
+        insert_declaration(mut values, source[start..end].trim())
+        if end == source.len() { break }
+        start = end + 1
+    }
+    Declarations { values }
+}
+
+pub fn property(declarations: Declarations, name: str) -> Option<str> {
+    let key = std.text.ascii_lower_str(name.trim())
+    match declarations.values.lookup(key) {
+        .Some(value) => .Some(value.value),
+        .None => .None,
+    }
+}
+
+pub fn important(declarations: Declarations, name: str) -> bool {
+    let key = std.text.ascii_lower_str(name.trim())
+    match declarations.values.lookup(key) {
+        .Some(value) => value.important,
+        .None => false,
+    }
+}
+
+pub fn parse_stylesheet(source: str) -> Vec<Rule> {
+    let rules = Vec.new<Rule>()
+    let start = 0u64
+    while start < source.len() {
+        let open = find_delimiter(source, start, 123u8)
+        let Some(open_position) = open else { break }
+        let close = find_delimiter(source, open_position + 1, 125u8)
+        let Some(close_position) = close else { break }
+        let selector_list = source[start..open_position].trim()
+        let declarations = parse_declarations(source[open_position + 1..close_position])
+        let selector_start = 0u64
+        while selector_start < selector_list.len() {
+            let selector_end = find_delimiter(selector_list, selector_start, 44u8) ?? selector_list.len()
+            let selector = selector_list[selector_start..selector_end].trim()
+            if !selector.is_empty() && !selector.starts_with("@") {
+                rules.push(Rule { selector, declarations: declarations.clone() })
+            }
+            if selector_end == selector_list.len() { break }
+            selector_start = selector_end + 1
+        }
+        start = close_position + 1
+    }
+    rules
+}
+
+fn class_contains(classes: str, target: str) -> bool {
+    let start = 0u64
+    while start < classes.len() {
+        let end = start
+        while end < classes.len() && classes.byte(end) != 32u8 && classes.byte(end) != 9u8 && classes.byte(end) != 10u8 && classes.byte(end) != 13u8 {
+            end = end + 1
+        }
+        if classes[start..end] == target { return true }
+        start = end + 1
+    }
+    false
+}
+
+pub fn matches_simple_selector(selector: str, context: MatchContext) -> bool {
+    let position = 0u64
+    let type_start = position
+    while position < selector.len() && selector.byte(position) != 46u8 && selector.byte(position) != 35u8 && selector.byte(position) != 91u8 {
+        position = position + 1
+    }
+    let type_name = selector[type_start..position].clone()
+    if !type_name.is_empty() && type_name != "*" && std.text.ascii_lower_str(type_name) != std.text.ascii_lower_str(context.tag) { return false }
+    while position < selector.len() {
+        let marker = selector.byte(position)
+        if marker == 91u8 {
+            let end = position + 1
+            while end < selector.len() && selector.byte(end) != 93u8 { end = end + 1 }
+            if end >= selector.len() || !matches_attribute_selector(selector[position + 1..end].trim(), context.attributes) { return false }
+            position = end + 1
+            continue
+        }
+        if marker != 46u8 && marker != 35u8 { return false }
+        let value_start = position + 1
+        position = value_start
+        while position < selector.len() && selector.byte(position) != 46u8 && selector.byte(position) != 35u8 && selector.byte(position) != 91u8 {
+            position = position + 1
+        }
+        if position == value_start { return false }
+        let value = selector[value_start..position].clone()
+        if marker == 35u8 && value != context.id { return false }
+        if marker == 46u8 && !class_contains(context.classes, value) { return false }
+    }
+    true
+}
+
+fn matches_attribute_selector(selector: str, attributes: str) -> bool {
+    let equals = find_delimiter(selector, 0, 61u8)
+    let Some(equals_at) = equals else {
+        return !selector.is_empty() && casbrowser.html.attribute(attributes, selector).is_some()
+    }
+    let operator = if equals_at > 0 {
+        let previous = selector.byte(equals_at - 1)
+        if previous == 126u8 || previous == 124u8 || previous == 94u8 || previous == 36u8 || previous == 42u8 {
+            selector[equals_at - 1..equals_at + 1].clone()
+        } else {
+            "="
+        }
+    } else {
+        "="
+    }
+    let name_end = if operator == "=" { equals_at } else { equals_at - 1 }
+    let name = selector[0..name_end].trim()
+    let raw_expected = selector[equals_at + 1..].trim()
+    if name.is_empty() || raw_expected.is_empty() { return false }
+    let expected = if raw_expected.len() >= 2 &&
+        ((raw_expected.byte(0) == 34u8 && raw_expected.byte(raw_expected.len() - 1) == 34u8) ||
+        (raw_expected.byte(0) == 39u8 && raw_expected.byte(raw_expected.len() - 1) == 39u8)) {
+        raw_expected[1..raw_expected.len() - 1].clone()
+    } else {
+        raw_expected.clone()
+    }
+    let Some(actual) = casbrowser.html.attribute(attributes, name) else { return false }
+    if operator == "=" { return actual == expected }
+    if operator == "~=" { return class_contains(actual, expected) }
+    if operator == "|=" { return actual == expected || actual.starts_with("${expected}-") }
+    if operator == "^=" { return actual.starts_with(expected) }
+    if operator == "$=" { return actual.ends_with(expected) }
+    if operator == "*=" { return actual.contains(expected) }
+    false
+}
+
+fn specificity(selector: str) -> u64 {
+    let score = 0u64
+    let has_type = selector.len() > 0 && selector.byte(0) != 46u8 && selector.byte(0) != 35u8 && selector.byte(0) != 42u8
+    if has_type { score = score + 1 }
+    let position = 0u64
+    while position < selector.len() {
+        let byte = selector.byte(position)
+        if byte == 35u8 { score = score + 100 }
+        else if byte == 46u8 || byte == 91u8 { score = score + 10 }
+        position = position + 1
+    }
+    score
+}
+
+pub fn computed_property(rules: [Rule], inline: str, context: MatchContext, name: str) -> Option<str> {
+    let winner: Option<str> = .None
+    let winner_important = false
+    let winner_specificity = 0u64
+    let winner_order = 0u64
+    let order = 0u64
+    for rule in rules {
+        order = order + 1
+        if !matches_simple_selector(rule.selector, context) { continue }
+        let Some(value) = property(rule.declarations, name) else { continue }
+        let is_important = important(rule.declarations, name)
+        let rule_specificity = specificity(rule.selector)
+        if (is_important && !winner_important) ||
+            (is_important == winner_important && (rule_specificity > winner_specificity || (rule_specificity == winner_specificity && order >= winner_order))) {
+            winner = .Some(value)
+            winner_important = is_important
+            winner_specificity = rule_specificity
+            winner_order = order
+        }
+    }
+    let inline_declarations = parse_declarations(inline)
+    let Some(inline_value) = property(inline_declarations, name) else { return winner }
+    let inline_important = important(inline_declarations, name)
+    if inline_important || !winner_important { .Some(inline_value) } else { winner }
+}

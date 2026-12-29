@@ -1,0 +1,249 @@
+namespace casbrowser.completion
+
+priv const FLAGS: [str; 15] = [
+    "--help", "-h", "--version", "-v", "--ui", "--tui", "--licenses", "--bookmarks",
+    "--debug", "--color", "--bookmark", "--remove-bookmark", "--set-search-provider", "--set-search-template", "--shell",
+]
+
+priv const PROVIDERS: [str; 5] = ["duckduckgo", "searxng", "scourli", "custom", "google"]
+priv const UI_MODES: [str; 3] = ["gui", "tui", "cli"]
+priv const COLOR_MODES: [str; 3] = ["auto", "on", "off"]
+priv const SHELLS: [str; 5] = ["bash", "zsh", "fish", "powershell", "pwsh"]
+
+priv fn append_filtered(move output: Vec<str>, values: [str], prefix: str) -> Vec<str> {
+    for value in values {
+        if value.starts_with(prefix) { output.push(value.clone()) }
+    }
+    output
+}
+
+priv fn values_for(option: str) -> Vec<str> {
+    let values = Vec.new<str>()
+    if option == "--ui" {
+        for value in UI_MODES { values.push(value.clone()) }
+    } else if option == "--color" {
+        for value in COLOR_MODES { values.push(value.clone()) }
+    } else if option == "--shell" {
+        values.push("completions")
+        values.push("init")
+    } else if option == "--set-search-provider" || option == "--set-search-template" {
+        for value in PROVIDERS { values.push(value.clone()) }
+    }
+    values
+}
+
+priv fn seen_option(token: str) -> str {
+    if token == "-h" { return "--help" }
+    if token == "-v" { return "--version" }
+    if token.starts_with("--ui=") { return "--ui" }
+    if token.starts_with("--color=") { return "--color" }
+    if token.starts_with("--bookmark=") { return "--bookmark" }
+    if token.starts_with("--remove-bookmark=") { return "--remove-bookmark" }
+    if token.starts_with("--set-search-provider=") { return "--set-search-provider" }
+    token.clone()
+}
+
+priv fn contains(values: [str], requested: str) -> bool {
+    for value in values {
+        if value == requested { return true }
+    }
+    false
+}
+
+priv fn add_if_unseen(move output: Vec<str>, seen: [str], values: [str], prefix: str) -> Vec<str> {
+    for value in values {
+        let candidate = value.clone()
+        if candidate.starts_with(prefix) && !contains(seen, candidate) { output.push(candidate) }
+    }
+    output
+}
+
+pub fn candidates(arguments: [str]) -> Vec<str> {
+    let output = Vec.new<str>()
+    let seen = Vec.new<str>()
+    let length = arguments.len()
+    let current = if length == 0u64 { "" } else { arguments[length - 1u64].clone() }
+    let prior_count = if length == 0u64 { 0u64 } else { length - 1u64 }
+    let pending = ""
+    let shell_name_pending = false
+    let template_url_pending = false
+    for index in 0..prior_count {
+        let token = arguments[index]
+        if template_url_pending {
+            template_url_pending = false
+            continue
+        }
+        if shell_name_pending {
+            shell_name_pending = false
+            continue
+        }
+        if !pending.is_empty() {
+            seen.push(pending.clone())
+            if pending == "--shell" && (token == "completions" || token == "init") {
+                shell_name_pending = true
+            } else if pending == "--set-search-template" {
+                template_url_pending = true
+            }
+            pending = ""
+            continue
+        }
+        let option = seen_option(token)
+        if option == "--ui" || option == "--color" || option == "--shell" || option == "--set-search-provider" || option == "--set-search-template" {
+            if token == option {
+                pending = option
+            } else {
+                seen.push(option)
+            }
+        } else if option == "--tui" {
+            seen.push("--ui")
+        } else if contains(FLAGS, option) {
+            seen.push(option)
+        }
+    }
+    if shell_name_pending {
+        return append_filtered(move output, SHELLS, current)
+    }
+    if !pending.is_empty() {
+        return append_filtered(move output, values_for(pending).view_of(), current)
+    }
+    if template_url_pending { return output }
+    add_if_unseen(move output, seen.view_of(), FLAGS, current)
+}
+
+fn join_values(values: [str]) -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    for index in 0..values.len() {
+        if index > 0u64 { output.push_byte(124u8) }
+        output.push_str(values[index])
+    }
+    output.to_str()?
+}
+
+pub fn help_options() -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    for index in 0..FLAGS.len() {
+        if index > 0u64 { output.push_byte(32u8) }
+        output.push_str(FLAGS[index])
+    }
+    for option in ["--ui", "--color", "--shell", "--set-search-provider", "--set-search-template"] {
+        output.push_byte(10u8)
+        output.push_str(option)
+        output.push_byte(32u8)
+        output.push_str(join_values(values_for(option).view_of())?)
+        if option == "--shell" {
+            output.push_str(" [")
+            output.push_str(join_values(SHELLS)?)
+            output.push_str("]")
+        }
+    }
+    output.to_str()?
+}
+
+pub fn normalize_shell(value: str) -> Option<str> {
+    let shell = std.text.ascii_lower_str(value.trim())
+    if shell == "bash" || shell.ends_with("/bash") { return .Some("bash") }
+    if shell == "zsh" || shell.ends_with("/zsh") { return .Some("zsh") }
+    if shell == "fish" || shell.ends_with("/fish") { return .Some("fish") }
+    if shell == "powershell" || shell == "powershell.exe" || shell.ends_with("/powershell") || shell.ends_with("/powershell.exe") {
+        return .Some("powershell")
+    }
+    if shell == "pwsh" || shell == "pwsh.exe" || shell.ends_with("/pwsh") || shell.ends_with("/pwsh.exe") { return .Some("pwsh") }
+    if shell == "sh" || shell.ends_with("/sh") { return .Some("sh") }
+    if shell == "dash" || shell.ends_with("/dash") { return .Some("dash") }
+    if shell == "ksh" || shell.ends_with("/ksh") { return .Some("ksh") }
+    .None
+}
+
+pub fn completion_script(shell: str) -> Option<str> {
+    let dollar = "$"
+    if shell == "bash" {
+        return .Some("_casbrowser_completion() {\n  local executable=\"${dollar}{COMP_WORDS[0]}\"\n  local current=\"${dollar}{COMP_WORDS[COMP_CWORD]}\"\n  local candidate\n  local -a suggestions=()\n  while IFS= read -r candidate; do\n    [[ \"${dollar}candidate\" == \"${dollar}current\"* ]] && suggestions+=(\"${dollar}candidate\")\n  done < <(\"${dollar}executable\" --_complete \"${dollar}{COMP_WORDS[@]:1}\")\n  COMPREPLY=(\"${dollar}{suggestions[@]}\")\n}\ncomplete -F _casbrowser_completion casbrowser\n")
+    }
+    if shell == "zsh" {
+        return .Some("#compdef casbrowser\n_casbrowser_completion() {\n  local -a suggestions\n  suggestions=(\"${dollar}{(@f)$(${dollar}words[1] --_complete \"${dollar}{words[@]:1}\")}\")\n  compadd -Q -- \"${dollar}{suggestions[@]}\"\n}\ncompdef _casbrowser_completion casbrowser\n")
+    }
+    if shell == "fish" {
+        return .Some("function __casbrowser_completion\n    set -l words (commandline --current-process --tokenize)\n    set -l executable ${dollar}words[1]\n    set -e words[1]\n    command ${dollar}executable --_complete ${dollar}words\nend\ncomplete --command casbrowser --no-files --arguments '(__casbrowser_completion)'\n")
+    }
+    if shell == "powershell" || shell == "pwsh" {
+        return .Some("Register-ArgumentCompleter -CommandName casbrowser -ScriptBlock {\n    param(${dollar}wordToComplete, ${dollar}commandAst, ${dollar}cursorPosition)\n    ${dollar}elements = @(${dollar}commandAst.CommandElements)\n    ${dollar}executable = ${dollar}elements[0].Value\n    ${dollar}arguments = @(${dollar}elements | Select-Object -Skip 1 | ForEach-Object { ${dollar}_.Value })\n    & ${dollar}executable --_complete @arguments | Where-Object { ${dollar}_.StartsWith(${dollar}wordToComplete, [System.StringComparison]::OrdinalIgnoreCase) }\n}\n")
+    }
+    .None
+}
+
+pub fn init_command(shell: str) -> Option<str> {
+    if shell == "bash" || shell == "zsh" { return .Some("source <(casbrowser --shell completions ${shell})") }
+    if shell == "fish" { return .Some("casbrowser --shell completions fish | source") }
+    if shell == "powershell" || shell == "pwsh" { return .Some("Invoke-Expression (& casbrowser --shell completions ${shell})") }
+    if shell == "sh" || shell == "dash" || shell == "ksh" {
+        return .Some("# CasBrowser completions are unavailable for this shell")
+    }
+    .None
+}
+
+test "shell detection accepts executable paths and Windows executable names" {
+    assert normalize_shell("/bin/bash").unwrap_or("") == "bash"
+    assert normalize_shell("/usr/bin/fish").unwrap_or("") == "fish"
+    assert normalize_shell("pwsh.exe").unwrap_or("") == "pwsh"
+    assert normalize_shell("unknown-shell").is_none()
+}
+
+test "shell initialization handles supported shells and safe POSIX no-op" {
+    assert init_command("bash").unwrap_or("") == "source <(casbrowser --shell completions bash)"
+    assert init_command("fish").unwrap_or("") == "casbrowser --shell completions fish | source"
+    assert init_command("pwsh").unwrap_or("").starts_with("Invoke-Expression")
+    assert init_command("dash").unwrap_or("").starts_with("#")
+}
+
+test "completion candidates use shared flag definitions and option values" {
+    let empty = Vec.new<str>()
+    let flags = candidates(empty.view_of())
+    assert flags.contains("--help")
+    assert flags.contains("--shell")
+    assert flags.contains("--debug")
+    assert flags.contains("--color")
+    assert !flags.contains("--_complete")
+
+    let color_args = Vec.new<str>()
+    color_args.push("--color")
+    color_args.push("o")
+    let color_values = candidates(color_args.view_of())
+    assert color_values.len() == 2u64 && color_values.contains("on") && color_values.contains("off")
+
+    let help = help_options()?
+    assert help.contains("bash|zsh|fish|powershell|pwsh")
+
+    let ui_args = Vec.new<str>()
+    ui_args.push("--ui")
+    ui_args.push("t")
+    let ui_values = candidates(ui_args.view_of())
+    assert ui_values.len() == 1u64 && ui_values[0] == "tui"
+
+    let options_after_value = Vec.new<str>()
+    options_after_value.push("--ui")
+    options_after_value.push("tui")
+    options_after_value.push("--")
+    let later_flags = candidates(options_after_value.view_of())
+    assert !later_flags.contains("--ui")
+    assert later_flags.contains("--shell")
+
+    let flag_after_url = Vec.new<str>()
+    flag_after_url.push("https://example.org/")
+    flag_after_url.push("--ui")
+    flag_after_url.push("g")
+    let later_value = candidates(flag_after_url.view_of())
+    assert later_value.len() == 1u64 && later_value[0] == "gui"
+
+    let template_args = Vec.new<str>()
+    template_args.push("--set-search-template")
+    template_args.push("")
+    assert candidates(template_args.view_of()).contains("custom")
+}
+
+test "completion scripts are embedded for every documented full shell" {
+    for shell in SHELLS {
+        let Some(script) = completion_script(shell) else { assert false; return }
+        assert script.contains("--_complete")
+    }
+    assert completion_script("sh").is_none()
+}

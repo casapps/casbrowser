@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "language": "de",
+    "name": "German",
+    "native_name": "Deutsch",
+    "direction": "ltr",
+    "version": "1.0.0"
+  },
+  "common": {
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "loading": "Wird geladen…"
+  },
+  "errors": {
+    "invalid_url": "Ungültige URL",
+    "license_unavailable": "Das Lizenzdokument konnte nicht gelesen werden",
+    "locale_unavailable": "Sprache nicht verfügbar",
+    "navigation_failed": "Die Seite konnte nicht geladen werden"
+  },
+  "browser": {
+    "open_url": "Eine HTTP(S)-URL oder Suchanfrage öffnen",
+    "usage": "Verwendung: casbrowser [--version|-v] [--ui gui|tui|cli] <URL-oder-Suche> | [--ui tui|cli] [--licenses|--bookmarks|--bookmark URL|--remove-bookmark URL|--set-search-provider ID|--set-search-template ID URL]",
+    "version_label": "Version:",
+    "commit_label": "Commit-ID:",
+    "build_date_label": "Build-Datum:"
+  },
+  "gui": {
+    "back": "Zurück",
+    "forward": "Vor"
+  },
+  "format": {
+    "date": "%d. %B %Y",
+    "time": "%H:%M:%S",
+    "datetime": "%d. %B %Y um %H:%M:%S %Z"
+  },
+  "calendar": {
+    "months": [
+      "Januar",
+      "Februar",
+      "März",
+      "April",
+      "Mai",
+      "Juni",
+      "Juli",
+      "August",
+      "September",
+      "Oktober",
+      "November",
+      "Dezember"
+    ],
+    "digits": "0123456789",
+    "day_periods": {
+      "am": "vorm.",
+      "pm": "nachm."
+    }
+  },
+  "plurals": {
+    "items": {
+      "one": "{count} Element",
+      "other": "{count} Elemente"
+    }
+  },
+  "tui": {
+    "licenses_title": "Open-Source-Lizenzen",
+    "link_hint": "n weiter; o öffnen; b/f Verlauf; m merken; g Lesez.; l Lizenz; q Ende",
+    "bookmark_hint": "n weiter; o öffnen; g Seite; l Lizenz; q Ende",
+    "quit_hint": "Drücke l für Lizenzen; q, um CasBrowser zu schließen"
+  },
+  "search": {
+    "choose_provider": "Suchanbieter wählen: 1 DuckDuckGo, 2 SearXNG, 3 Scourli, 4 benutzerdefiniert, 5 Google Search (optional):",
+    "searxng_endpoint": "Basis-URL der SearXNG-Instanz eingeben:",
+    "template_endpoint": "Vollständige HTTP(S)-Such-URL mit genau einem {query}-Platzhalter eingeben:",
+    "saved": "Suchanbieter gespeichert.",
+    "invalid": "Ungültige Auswahl oder Such-URL. Bitte erneut versuchen.",
+    "input_required": "Die Sucheinrichtung benötigt interaktive Eingabe. CasBrowser in einem Terminal starten."
+  },
+  "bookmarks": {
+    "title": "Lesezeichen",
+    "added": "Lesezeichen gespeichert.",
+    "removed": "Lesezeichen entfernt.",
+    "already_saved": "Lesezeichen bereits vorhanden.",
+    "empty": "Keine Lesezeichen gespeichert.",
+    "not_found": "Lesezeichen nicht gefunden.",
+    "invalid": "Lesezeichen-URLs müssen HTTP oder HTTPS verwenden."
+  }
+}

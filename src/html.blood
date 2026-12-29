@@ -1,0 +1,522 @@
+namespace casbrowser.html
+
+priv const MAX_TREE_DEPTH: u64 = 256u64
+
+enum Token {
+    Text { data: str },
+    RawText { data: str },
+    Markup { data: str },
+    Comment { data: str },
+    Doctype { data: str },
+}
+
+pub enum Node {
+    Text { data: str },
+    Element { tag: str, attributes: str, children: Vec<Node> },
+    Comment { data: str },
+    Doctype { data: str },
+}
+
+pub struct Document {
+    pub nodes: Vec<Node>,
+}
+
+pub struct PageContent {
+    pub title: str,
+    pub text: str,
+    pub links: Vec<Link>,
+}
+
+pub struct Link {
+    pub label: str,
+    pub href: str,
+}
+
+fn ascii_lower(byte: u8) -> u8 {
+    if byte >= 65u8 && byte <= 90u8 { byte + 32u8 } else { byte }
+}
+
+fn starts_tag(data: str, name: str) -> bool {
+    if data.len() < name.len() { return false }
+    let position = 0u64
+    while position < name.len() {
+        if ascii_lower(data.byte(position)) != name.byte(position) { return false }
+        position = position + 1
+    }
+    if data.len() == name.len() { return true }
+    let next = data.byte(name.len())
+    next == 32u8 || next == 9u8 || next == 10u8 || next == 13u8 || next == 47u8
+}
+
+fn tag_name(data: str) -> str {
+    let source = data.trim()
+    let start = if source.starts_with("/") { 1u64 } else { 0u64 }
+    let end = start
+    while end < source.len() {
+        let byte = source.byte(end)
+        if byte == 32u8 || byte == 9u8 || byte == 10u8 || byte == 13u8 || byte == 47u8 { break }
+        end = end + 1
+    }
+    source[start..end].clone()
+}
+
+fn same_name(left: str, right: str) -> bool {
+    if left.len() != right.len() { return false }
+    let position = 0u64
+    while position < left.len() {
+        if ascii_lower(left.byte(position)) != ascii_lower(right.byte(position)) { return false }
+        position = position + 1
+    }
+    true
+}
+
+fn is_space(byte: u8) -> bool {
+    byte == 32u8 || byte == 9u8 || byte == 10u8 || byte == 13u8 || byte == 12u8
+}
+
+fn attribute_name_end(data: str, start: u64) -> u64 {
+    let end = start
+    while end < data.len() {
+        let byte = data.byte(end)
+        if is_space(byte) || byte == 61u8 || byte == 47u8 || byte == 62u8 { break }
+        end = end + 1
+    }
+    end
+}
+
+pub fn attribute(data: str, requested_name: str) -> Option<str> {
+    let tag_end = attribute_name_end(data, if data.starts_with("/") { 1u64 } else { 0u64 })
+    let cursor = tag_end
+    while cursor < data.len() {
+        while cursor < data.len() && (is_space(data.byte(cursor)) || data.byte(cursor) == 47u8) {
+            cursor = cursor + 1
+        }
+        if cursor >= data.len() || data.byte(cursor) == 62u8 { return .None }
+        let name_start = cursor
+        let name_end = attribute_name_end(data, name_start)
+        if name_end == name_start {
+            cursor = cursor + 1
+            continue
+        }
+        let found_name = data[name_start..name_end].clone()
+        cursor = name_end
+        while cursor < data.len() && is_space(data.byte(cursor)) { cursor = cursor + 1 }
+        let value = if cursor < data.len() && data.byte(cursor) == 61u8 {
+            cursor = cursor + 1
+            while cursor < data.len() && is_space(data.byte(cursor)) { cursor = cursor + 1 }
+            if cursor < data.len() && (data.byte(cursor) == 34u8 || data.byte(cursor) == 39u8) {
+                let quote = data.byte(cursor)
+                cursor = cursor + 1
+                let value_start = cursor
+                while cursor < data.len() && data.byte(cursor) != quote { cursor = cursor + 1 }
+                let found = data[value_start..cursor].clone()
+                if cursor < data.len() { cursor = cursor + 1 }
+                decode_entities(found, true)
+            } else {
+                let value_start = cursor
+                while cursor < data.len() && !is_space(data.byte(cursor)) && data.byte(cursor) != 62u8 {
+                    cursor = cursor + 1
+                }
+                decode_entities(data[value_start..cursor].clone(), true)
+            }
+        } else {
+            ""
+        }
+        if same_name(found_name, requested_name) { return .Some(value) }
+    }
+    .None
+}
+
+fn is_void_tag(name: str) -> bool {
+    same_name(name, "area") || same_name(name, "base") || same_name(name, "br") ||
+    same_name(name, "col") || same_name(name, "embed") || same_name(name, "hr") ||
+    same_name(name, "img") || same_name(name, "input") || same_name(name, "link") ||
+    same_name(name, "meta") || same_name(name, "param") || same_name(name, "source") ||
+    same_name(name, "track") || same_name(name, "wbr")
+}
+
+fn decode_entities(move text: str, in_attribute: bool) -> str {
+    if in_attribute {
+        html.decode_entities_in(text, html.DecodeContext.Attribute)
+    } else {
+        html.decode_entities(text)
+    }
+}
+
+fn is_block_tag(name: str) -> bool {
+    same_name(name, "address") || same_name(name, "article") || same_name(name, "aside") ||
+    same_name(name, "blockquote") || same_name(name, "div") || same_name(name, "dl") ||
+    same_name(name, "fieldset") || same_name(name, "footer") || same_name(name, "form") ||
+    same_name(name, "hgroup") || same_name(name, "main") || same_name(name, "menu") ||
+    same_name(name, "h1") || same_name(name, "h2") || same_name(name, "h3") ||
+    same_name(name, "h4") || same_name(name, "h5") || same_name(name, "h6") ||
+    same_name(name, "header") || same_name(name, "hr") || same_name(name, "li") ||
+    same_name(name, "nav") || same_name(name, "ol") || same_name(name, "p") ||
+    same_name(name, "pre") || same_name(name, "search") || same_name(name, "section") ||
+    same_name(name, "table") || same_name(name, "ul")
+}
+
+fn implicitly_closed(open_tag: str, incoming_tag: str) -> bool {
+    (same_name(open_tag, "p") && is_block_tag(incoming_tag)) ||
+    (same_name(open_tag, "li") && same_name(incoming_tag, "li")) ||
+    ((same_name(open_tag, "dt") || same_name(open_tag, "dd")) &&
+        (same_name(incoming_tag, "dt") || same_name(incoming_tag, "dd"))) ||
+    (same_name(open_tag, "option") &&
+        (same_name(incoming_tag, "option") || same_name(incoming_tag, "optgroup"))) ||
+    ((same_name(open_tag, "td") || same_name(open_tag, "th")) &&
+        (same_name(incoming_tag, "td") || same_name(incoming_tag, "th"))) ||
+    (same_name(open_tag, "tr") && same_name(incoming_tag, "tr"))
+}
+
+fn inline_style(attributes: str) -> str {
+    attribute(attributes, "style").unwrap_or("")
+}
+
+fn raw_close_at(source: str, position: u64, name: str) -> bool {
+    let name_start = position + 2
+    let name_end = name_start + name.len()
+    if name_end >= source.len() || source.byte(position) != 60u8 || source.byte(position + 1) != 47u8 {
+        return false
+    }
+    if !same_name(source[name_start..name_end], name) { return false }
+    let next = source.byte(name_end)
+    next == 62u8 || is_space(next)
+}
+
+fn find_raw_close(source: str, start: u64, name: str) -> Option<u64> {
+    let position = start
+    while position + name.len() + 2 < source.len() {
+        if raw_close_at(source, position, name) { return .Some(position) }
+        position = position + 1
+    }
+    .None
+}
+
+fn tokenize(source: str) -> Vec<Token> {
+    let tokens = Vec.new<Token>()
+    let position = 0u64
+    let length = source.len()
+    let raw_tag = ""
+    let raw_decode = false
+    while position < length {
+        if !raw_tag.is_empty() {
+            let close = find_raw_close(source, position, raw_tag)
+            match close {
+                .Some(end) => {
+                    if raw_decode {
+                        tokens.push(Token.Text { data: source[position..end].clone() })
+                    } else {
+                        tokens.push(Token.RawText { data: source[position..end].clone() })
+                    }
+                    position = end
+                    raw_tag = ""
+                },
+                .None => {
+                    if raw_decode {
+                        tokens.push(Token.Text { data: source[position..length].clone() })
+                    } else {
+                        tokens.push(Token.RawText { data: source[position..length].clone() })
+                    }
+                    position = length
+                },
+            }
+            continue
+        }
+        if source.byte(position) != 60u8 {
+            let start = position
+            while position < length && source.byte(position) != 60u8 {
+                position = position + 1
+            }
+            tokens.push(Token.Text { data: source[start..position].clone() })
+            continue
+        }
+        if source[position..].starts_with("<!--") {
+            let start = position + 4
+            let end = start
+            while end + 2 < length && !(source.byte(end) == 45u8 && source.byte(end + 1) == 45u8 && source.byte(end + 2) == 62u8) {
+                end = end + 1
+            }
+            if end + 2 < length {
+                tokens.push(Token.Comment { data: source[start..end].clone() })
+                position = end + 3
+            } else {
+                tokens.push(Token.Comment { data: source[start..length].clone() })
+                position = length
+            }
+            continue
+        }
+        let start = position + 1
+        let end = start
+        let quote = 0u8
+        while end < length {
+            let byte = source.byte(end)
+            if quote != 0u8 {
+                if byte == quote { quote = 0u8 }
+            } else if byte == 34u8 || byte == 39u8 {
+                quote = byte
+            } else if byte == 62u8 {
+                break
+            }
+            end = end + 1
+        }
+        if end == length {
+            tokens.push(Token.Text { data: source[position..length].clone() })
+            position = length
+            continue
+        }
+        let data = source[start..end].clone()
+        if data.starts_with("!") || data.starts_with("?") {
+            tokens.push(Token.Doctype { data })
+        } else {
+            let closing = data.starts_with("/")
+            let tag = tag_name(data)
+            let self_closing = is_void_tag(tag)
+            let raw_text = same_name(tag, "script") || same_name(tag, "style")
+            let rcdata = same_name(tag, "textarea") || same_name(tag, "title")
+            if !closing && !self_closing && (raw_text || rcdata) {
+                raw_tag = tag
+                raw_decode = rcdata
+            }
+            tokens.push(Token.Markup { data })
+        }
+        position = end + 1
+    }
+    tokens
+}
+
+fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64) -> (Vec<Node>, u64) {
+    let nodes = Vec.new<Node>()
+    let cursor = position
+    while cursor < tokens.len() {
+        let Some(token) = tokens.get_view(cursor) else { return (nodes, cursor) }
+        match token {
+            Token.Text { data } => nodes.push(Node.Text { data: decode_entities(data.clone(), false) }),
+            Token.RawText { data } => nodes.push(Node.Text { data: data.clone() }),
+            Token.Comment { data } => nodes.push(Node.Comment { data: data.clone() }),
+            Token.Doctype { data } => nodes.push(Node.Doctype { data: data.clone() }),
+            Token.Markup { data } => {
+                if data.starts_with("/") {
+                    let closing_name = tag_name(data)
+                    if !stop_tag.is_empty() && same_name(closing_name, stop_tag) {
+                        return (nodes, cursor + 1)
+                    }
+                    if !stop_tag.is_empty() { return (nodes, cursor) }
+                    cursor = cursor + 1
+                    continue
+                }
+                let tag = tag_name(data)
+                if !stop_tag.is_empty() && implicitly_closed(stop_tag, tag) {
+                    return (nodes, cursor)
+                }
+                let self_closing = is_void_tag(tag)
+                if self_closing || depth + 1u64 >= MAX_TREE_DEPTH {
+                    nodes.push(Node.Element { tag, attributes: data.clone(), children: Vec.new<Node>() })
+                    cursor = cursor + 1
+                } else {
+                    let (children, next) = parse_nodes(tokens, cursor + 1, tag, depth + 1u64)
+                    nodes.push(Node.Element { tag, attributes: data.clone(), children })
+                    cursor = next
+                }
+                continue
+            },
+        }
+        cursor = cursor + 1
+    }
+    (nodes, cursor)
+}
+
+pub fn parse(source: str) -> Document {
+    let tokens = tokenize(source)
+    let (nodes, _) = parse_nodes(tokens, 0, "", 0u64)
+    Document { nodes }
+}
+
+fn collect_raw_text(nodes: [Node]) -> std.bytes.Bytes {
+    let output = std.bytes.Bytes.new()
+    for node in nodes {
+        match node {
+            Node.Text { data } => output.push_str(data),
+            Node.Element { children, .. } => output.push_bytes(collect_raw_text(children.view_of()).view_of()),
+            _ => (),
+        }
+    }
+    output
+}
+
+fn collect_style_rules(nodes: [Node], mut rules: Vec<casbrowser.css.Rule>) fails { std.Malformed } {
+    for node in nodes {
+        match node {
+            Node.Element { tag, children, .. } => {
+                if same_name(tag, "style") {
+                    let source = collect_raw_text(children.view_of()).to_str()?
+                    for rule in casbrowser.css.parse_stylesheet(source) { rules.push(rule.clone()) }
+                } else {
+                    collect_style_rules(children.view_of(), mut rules)?
+                }
+            },
+            _ => (),
+        }
+    }
+}
+
+@derive(Copy)
+enum ListMode {
+    None,
+    Unordered,
+    Ordered,
+}
+
+fn has_list_child(nodes: [Node]) -> bool {
+    for node in nodes {
+        match node {
+            Node.Element { tag, .. } => {
+                if same_name(tag, "ul") || same_name(tag, "ol") { return true }
+            },
+            _ => (),
+        }
+    }
+    false
+}
+
+fn collect_text(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibility_hidden: bool, list_mode: ListMode) -> std.bytes.Bytes {
+    let output = std.bytes.Bytes.new()
+    let list_index = 1u64
+    for node in nodes {
+        match node {
+            Node.Text { data } => {
+                if !inherited_visibility_hidden { output.push_str(data) }
+            },
+            Node.Element { tag, children, attributes } => {
+                let item_index = list_index
+                if !element_displayed(tag, attributes, styles) { continue }
+                if same_name(tag, "li") { list_index = list_index + 1 }
+                let visibility_hidden = element_visibility_hidden(tag, attributes, styles, inherited_visibility_hidden)
+                if same_name(tag, "br") || same_name(tag, "hr") {
+                    if !visibility_hidden { output.push_str("\n") }
+                } else if !same_name(tag, "script") && !same_name(tag, "style") && !same_name(tag, "title") {
+                    if (same_name(tag, "ul") || same_name(tag, "ol")) && output.len() > 0 {
+                        output.push_str("\n")
+                    }
+                    if same_name(tag, "img") {
+                        if !visibility_hidden { output.push_str(attribute(attributes, "alt").unwrap_or("")) }
+                    } else {
+                        let block = is_block_tag(tag)
+                        let nested_list_mode = if same_name(tag, "ul") {
+                            ListMode.Unordered
+                        } else if same_name(tag, "ol") {
+                            ListMode.Ordered
+                        } else {
+                            list_mode
+                        }
+                        let nested = collect_text(children.view_of(), styles, visibility_hidden, nested_list_mode)
+                        let nested_visible = !nested.is_empty()
+                        if same_name(tag, "li") && nested_visible && !visibility_hidden {
+                            match list_mode {
+                                .Ordered => output.push_str("${item_index}. "),
+                                .Unordered | .None => output.push_str("• "),
+                            }
+                        }
+                        output.push_bytes(nested.view_of())
+                        let list_container = same_name(tag, "ul") || same_name(tag, "ol")
+                        if block && !list_container && (!same_name(tag, "li") || !has_list_child(children.view_of())) && (!visibility_hidden || nested_visible) {
+                            output.push_str("\n")
+                        }
+                    }
+                }
+            },
+            _ => (),
+        }
+    }
+    output
+}
+
+fn element_style(tag: str, attributes: str, styles: [casbrowser.css.Rule], property: str) -> Option<str> {
+    let context = casbrowser.css.MatchContext {
+        tag: tag.clone(),
+        id: attribute(attributes, "id").unwrap_or(""),
+        classes: attribute(attributes, "class").unwrap_or(""),
+        attributes: attributes.clone(),
+    }
+    casbrowser.css.computed_property(styles, inline_style(attributes), context, property)
+}
+
+fn element_displayed(tag: str, attributes: str, styles: [casbrowser.css.Rule]) -> bool {
+    let display = element_style(tag, attributes, styles, "display").unwrap_or("")
+    let hidden = attribute(attributes, "hidden").is_some()
+    let aria_hidden = attribute(attributes, "aria-hidden").unwrap_or("")
+    !hidden && !same_name(aria_hidden, "true") && !same_name(display, "none")
+}
+
+fn element_visibility_hidden(tag: str, attributes: str, styles: [casbrowser.css.Rule], inherited: bool) -> bool {
+    let visibility = element_style(tag, attributes, styles, "visibility").unwrap_or("")
+    if same_name(visibility, "visible") { return false }
+    if same_name(visibility, "hidden") || same_name(visibility, "collapse") { return true }
+    inherited
+}
+
+pub fn text_content(document: Document) -> str fails { std.Malformed } {
+    let styles = Vec.new<casbrowser.css.Rule>()
+    collect_style_rules(document.nodes.view_of(), mut styles)?
+    let output = collect_text(document.nodes.view_of(), styles.view_of(), false, ListMode.None)
+    output.to_str()?.trim()
+}
+
+fn collect_title(nodes: [Node]) -> Option<str> fails { std.Malformed } {
+    for node in nodes {
+        match node {
+            Node.Element { tag, children, .. } => {
+                if same_name(tag, "title") {
+                    let title = collect_raw_text(children.view_of()).to_str()?.trim()
+                    if !title.is_empty() { return .Some(title) }
+                }
+                let nested = collect_title(children.view_of())?
+                if nested.is_some() { return nested }
+            },
+            _ => (),
+        }
+    }
+    .None
+}
+
+fn collect_links(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibility_hidden: bool, mut links: Vec<Link>) fails { std.Malformed } {
+    for node in nodes {
+        match node {
+            Node.Element { tag, attributes, children } => {
+                if element_displayed(tag, attributes, styles) {
+                    let visibility_hidden = element_visibility_hidden(tag, attributes, styles, inherited_visibility_hidden)
+                    if same_name(tag, "a") && !visibility_hidden {
+                        let href = attribute(attributes, "href").unwrap_or("").trim()
+                        if !href.is_empty() {
+                            let label = collect_text(children.view_of(), styles, visibility_hidden, ListMode.None).to_str()?.trim()
+                        links.push(Link { label: if label.is_empty() { href.clone() } else { label }, href })
+                        }
+                    }
+                    collect_links(children.view_of(), styles, visibility_hidden, mut links)?
+                }
+            },
+            _ => (),
+        }
+    }
+}
+
+pub fn page_content(document: Document) -> PageContent fails { std.Malformed } {
+    let styles = Vec.new<casbrowser.css.Rule>()
+    collect_style_rules(document.nodes.view_of(), mut styles)?
+    let title = collect_title(document.nodes.view_of())?.unwrap_or("")
+    let links = Vec.new<Link>()
+    collect_links(document.nodes.view_of(), styles.view_of(), false, mut links)?
+    let text = text_content(document)?.clone()
+    PageContent { title, text, links }
+}
+
+pub fn links_text(links: [Link]) -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    for link in links {
+        output.push_str("• ")
+        output.push_str(link.label)
+        output.push_str(" — ")
+        output.push_str(link.href)
+        output.push_str("\n")
+    }
+    output.to_str()?
+}

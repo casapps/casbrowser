@@ -1,0 +1,118 @@
+namespace casbrowser.network
+
+fn fetch_stub_page() -> str fails { http.ClientError, Error } {
+    let reply = http.StubReply.Ok {
+        status: 200u16,
+        body: std.bytes.of_str("<title>Fixture page</title>"),
+    }
+    let config = http.ClientStubConfig.empty().with_default_reply(reply)
+    provide { http.Client.Stub(move config) } {
+        fetch_text("https://example.org/")?
+    }
+}
+
+test "fetch_text returns a response body from the client service" {
+    assert fetch_stub_page()? == "<title>Fixture page</title>"
+}
+
+fn rejects_url_userinfo() -> bool {
+    let config = http.ClientStubConfig.empty()
+    provide { http.Client.Stub(move config) } {
+        try {
+            let _ = fetch_text("https://user:password@example.org/")?
+            false
+        } catch {
+            Error.HttpsDowngrade => false,
+            Error.InvalidRedirect => false,
+            Error.TooManyRedirects => false,
+            Error.UnsafeUrl => true,
+            http.ClientError.Request { .. } => false,
+            http.ClientError.Response { .. } => false,
+        }
+    }
+}
+
+test "network fetch rejects URL userinfo before requesting the page" {
+    assert rejects_url_userinfo()
+}
+
+fn fetch_redirected_page() -> str fails { http.ClientError, http.InvalidHeader, Error } {
+    let config = http.ClientStubConfig.empty()
+    provide { http.Client.Stub(move config) } {
+        let headers = http.ClientHeaders.new()
+        headers.set("Location", "/final")?
+        http.ClientStubCtrl.add_route(http.StubRoute.ok(
+            http.Method.Get,
+            http.StubMatch.Exact { path: "/start" },
+            302u16,
+            move headers,
+            b"redirecting".to_vec(),
+        ))
+        http.ClientStubCtrl.on_get("/final", 200u16, "<p>arrived</p>")
+        fetch_text("https://example.org/start")?
+    }
+}
+
+test "fetch_text follows bounded HTTP redirects" {
+    assert fetch_redirected_page()? == "<p>arrived</p>"
+}
+
+fn redirect_error_is(url: str, location: str, expected: Error, expected_requests: u64) -> bool fails { http.InvalidHeader } {
+    let config = http.ClientStubConfig.empty()
+    provide { http.Client.Stub(move config) } {
+        let headers = http.ClientHeaders.new()
+        headers.set("Location", location)?
+        http.ClientStubCtrl.add_route(http.StubRoute.ok(
+            http.Method.Get,
+            http.StubMatch.Exact { path: "/start" },
+            302u16,
+            move headers,
+            b"redirecting".to_vec(),
+        ))
+        let observed: Option<Error> = try {
+            let _ = fetch_text(url)?
+            .None
+        } catch {
+            Error.HttpsDowngrade => .Some(Error.HttpsDowngrade),
+            Error.InvalidRedirect => .Some(Error.InvalidRedirect),
+            Error.TooManyRedirects => .Some(Error.TooManyRedirects),
+            Error.UnsafeUrl => .Some(Error.UnsafeUrl),
+            http.ClientError.Request { .. } => .None,
+            http.ClientError.Response { .. } => .None,
+        }
+        observed == .Some(expected) && http.ClientStubCtrl.request_count() == expected_requests
+    }
+}
+
+test "redirect targets are validated before the next network request" {
+    assert redirect_error_is("https://example.org/start", "https://user:password@other.example/", .UnsafeUrl, 1u64)?
+    assert redirect_error_is("https://example.org/start", "http://example.org/insecure", .HttpsDowngrade, 1u64)?
+    assert redirect_error_is("https://example.org/start", "/start", .TooManyRedirects, 11u64)?
+}
+
+fn rejects_oversize_page() -> bool {
+    let reply = http.StubReply.Ok {
+        status: 200u16,
+        body: std.bytes.of_str("response exceeds test limit"),
+    }
+    let config = http.ClientStubConfig.empty().with_default_reply(reply)
+    provide { http.Client.Stub(move config) } {
+        try {
+            let _ = fetch_text_with_limit("https://example.org/", 8u64)?
+            false
+        } catch {
+            Error.HttpsDowngrade => false,
+            Error.InvalidRedirect => false,
+            Error.TooManyRedirects => false,
+            http.ClientError.Response { kind: http.ResponseError.BodyTooLarge { .. }, .. } => true,
+            http.ClientError.Request { .. } => false,
+            http.ClientError.Response { .. } => false,
+            Error.UnsafeUrl => false,
+        }
+    }
+}
+
+test "fetch_text enforces the per-page response byte ceiling" {
+    assert MAX_PAGE_RESPONSE_BYTES == 67_108_864u64
+    assert rejects_oversize_page()
+}

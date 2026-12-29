@@ -1,0 +1,91 @@
+{
+  "meta": {
+    "language": "ar",
+    "name": "Arabic",
+    "native_name": "العربية",
+    "direction": "rtl",
+    "version": "1.0.0"
+  },
+  "common": {
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "close": "إغلاق",
+    "loading": "جارٍ التحميل…"
+  },
+  "errors": {
+    "invalid_url": "عنوان URL غير صالح",
+    "license_unavailable": "تعذرت قراءة وثيقة التراخيص",
+    "locale_unavailable": "اللغة غير متاحة",
+    "navigation_failed": "تعذر تحميل الصفحة"
+  },
+  "browser": {
+    "open_url": "افتح عنوان HTTP(S) أو استعلام بحث",
+    "usage": "الاستخدام: casbrowser [--version|-v] [--ui gui|tui|cli] <URL-أو-بحث> | [--ui tui|cli] [--licenses|--bookmarks|--bookmark URL|--remove-bookmark URL|--set-search-provider ID|--set-search-template ID URL]",
+    "version_label": "الإصدار:",
+    "commit_label": "معرّف الالتزام:",
+    "build_date_label": "تاريخ الإنشاء:"
+  },
+  "gui": {
+    "back": "رجوع",
+    "forward": "تقدم"
+  },
+  "format": {
+    "date": "%d %B %Y",
+    "time": "%H:%M:%S",
+    "datetime": "%d %B %Y في %H:%M:%S %Z"
+  },
+  "calendar": {
+    "months": [
+      "يناير",
+      "فبراير",
+      "مارس",
+      "أبريل",
+      "مايو",
+      "يونيو",
+      "يوليو",
+      "أغسطس",
+      "سبتمبر",
+      "أكتوبر",
+      "نوفمبر",
+      "ديسمبر"
+    ],
+    "digits": "٠١٢٣٤٥٦٧٨٩",
+    "day_periods": {
+      "am": "ص",
+      "pm": "م"
+    }
+  },
+  "plurals": {
+    "items": {
+      "zero": "لا عناصر",
+      "one": "عنصر واحد",
+      "two": "عنصران",
+      "few": "{count} عناصر",
+      "many": "{count} عنصرًا",
+      "other": "{count} عنصر"
+    }
+  },
+  "tui": {
+    "licenses_title": "تراخيص البرمجيات مفتوحة المصدر",
+    "link_hint": "n التالي؛ o فتح؛ b/f سجل؛ m حفظ؛ g إشارات؛ l ترخيص؛ q خروج",
+    "bookmark_hint": "n التالي؛ o فتح؛ g صفحة؛ l ترخيص؛ q خروج",
+    "quit_hint": "اضغط l للتراخيص؛ q لإغلاق CasBrowser"
+  },
+  "search": {
+    "choose_provider": "اختر محرك بحث: 1 DuckDuckGo، 2 SearXNG، 3 Scourli، 4 مخصص، 5 Google Search (اختياري):",
+    "searxng_endpoint": "أدخل عنوان URL الأساسي لخادم SearXNG:",
+    "template_endpoint": "أدخل عنوان بحث كاملًا HTTP(S) يتضمن رمز {query} مرة واحدة:",
+    "saved": "تم حفظ محرك البحث.",
+    "invalid": "الخيار أو عنوان البحث غير صالح. حاول مرة أخرى.",
+    "input_required": "يتطلب إعداد البحث إدخالًا تفاعليًا. شغّل CasBrowser في طرفية."
+  },
+  "bookmarks": {
+    "title": "الإشارات المرجعية",
+    "added": "تم حفظ الإشارة المرجعية.",
+    "removed": "تمت إزالة الإشارة المرجعية.",
+    "already_saved": "الإشارة المرجعية موجودة بالفعل.",
+    "empty": "لا توجد إشارات مرجعية محفوظة.",
+    "not_found": "لم يتم العثور على الإشارة المرجعية.",
+    "invalid": "يجب أن يستخدم عنوان الإشارة المرجعية HTTP أو HTTPS."
+  }
+}

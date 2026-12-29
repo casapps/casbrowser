@@ -1,0 +1,134 @@
+namespace casbrowser.palette
+
+pub struct Palette {
+    id: str,
+    mode: ui.tokens.Theme,
+    background: u32,
+    surface: u32,
+    raised: u32,
+    overlay: u32,
+    selected: u32,
+    foreground: u32,
+    muted: u32,
+    subtle: u32,
+    accent: u32,
+}
+
+fn definition(name: str) -> Option<Palette> {
+    let id = std.text.ascii_lower_str(name.trim())
+    if id == "onyx" { return .Some(Palette { id: "onyx", mode: .Dark, background: 0x111318u32, surface: 0x191d25u32, raised: 0x222835u32, overlay: 0x2a3240u32, selected: 0x354153u32, foreground: 0xf5f7fau32, muted: 0xc0c8d3u32, subtle: 0xb0bac5u32, accent: 0xa9bdddu32 }) }
+    if id == "graphite" { return .Some(Palette { id: "graphite", mode: .Dark, background: 0x151515u32, surface: 0x202020u32, raised: 0x292929u32, overlay: 0x333333u32, selected: 0x414141u32, foreground: 0xf5f5f5u32, muted: 0xc4c4c4u32, subtle: 0xb5b5b5u32, accent: 0xd0d0d0u32 }) }
+    if id == "midnight-navy" { return .Some(Palette { id: "midnight-navy", mode: .Dark, background: 0x07111fu32, surface: 0x0d1b2au32, raised: 0x13263bu32, overlay: 0x193149u32, selected: 0x203d5bu32, foreground: 0xf0f6ffu32, muted: 0xc4d3e5u32, subtle: 0xa4b9d0u32, accent: 0x9bc2f0u32 }) }
+    if id == "twilight-purple" { return .Some(Palette { id: "twilight-purple", mode: .Dark, background: 0x150f20u32, surface: 0x20162fu32, raised: 0x2a1d3du32, overlay: 0x35244bu32, selected: 0x422c5du32, foreground: 0xfbf5ffu32, muted: 0xd8c9e8u32, subtle: 0xc0aed5u32, accent: 0xd0adefu32 }) }
+    if id == "deep-space" { return .Some(Palette { id: "deep-space", mode: .Dark, background: 0x090b15u32, surface: 0x111526u32, raised: 0x181d32u32, overlay: 0x202842u32, selected: 0x293654u32, foreground: 0xf0f2ffu32, muted: 0xc4c9e5u32, subtle: 0xa5add4u32, accent: 0xb2bdfbu32 }) }
+    if id == "ocean" { return .Some(Palette { id: "ocean", mode: .Dark, background: 0x071719u32, surface: 0x0d2225u32, raised: 0x123033u32, overlay: 0x194044u32, selected: 0x205054u32, foreground: 0xeffcfbu32, muted: 0xc1dcdau32, subtle: 0xa8cbc9u32, accent: 0x8ce2dcu32 }) }
+    if id == "forest" { return .Some(Palette { id: "forest", mode: .Dark, background: 0x0e1712u32, surface: 0x16231au32, raised: 0x1f3024u32, overlay: 0x29402fu32, selected: 0x35523du32, foreground: 0xf1f8f2u32, muted: 0xc9dccbu32, subtle: 0xaed0b4u32, accent: 0x9ce1a9u32 }) }
+    if id == "ember" { return .Some(Palette { id: "ember", mode: .Dark, background: 0x1b110du32, surface: 0x281914u32, raised: 0x37221au32, overlay: 0x472a1fu32, selected: 0x593626u32, foreground: 0xfff5edu32, muted: 0xe7cdbbu32, subtle: 0xd9b49bu32, accent: 0xffb77fu32 }) }
+    if id == "burgundy" { return .Some(Palette { id: "burgundy", mode: .Dark, background: 0x1b0d13u32, surface: 0x29131cu32, raised: 0x381b27u32, overlay: 0x492431u32, selected: 0x5b2e3du32, foreground: 0xfff4f6u32, muted: 0xe8cbd3u32, subtle: 0xdab1bfu32, accent: 0xf4a9bdu32 }) }
+    if id == "teal" { return .Some(Palette { id: "teal", mode: .Dark, background: 0x0a1718u32, surface: 0x102526u32, raised: 0x173435u32, overlay: 0x1d4344u32, selected: 0x285353u32, foreground: 0xf0fbfbu32, muted: 0xc5deddu32, subtle: 0xaed0d0u32, accent: 0x88e3e1u32 }) }
+    if id == "solarized-dark" { return .Some(Palette { id: "solarized-dark", mode: .Dark, background: 0x002b36u32, surface: 0x073642u32, raised: 0x0b3f4bu32, overlay: 0x104a56u32, selected: 0x185761u32, foreground: 0xeee8d5u32, muted: 0xd0cbbau32, subtle: 0xc8c3b4u32, accent: 0x8fe5dcu32 }) }
+    if id == "high-contrast-dark" { return .Some(Palette { id: "high-contrast-dark", mode: .Dark, background: 0x000000u32, surface: 0x0a0a0au32, raised: 0x151515u32, overlay: 0x1d1d1du32, selected: 0x292929u32, foreground: 0xffffffu32, muted: 0xf0f0f0u32, subtle: 0xd8d8d8u32, accent: 0x7deaffu32 }) }
+    if id == "snow" { return .Some(Palette { id: "snow", mode: .Light, background: 0xffffffu32, surface: 0xf5f7fau32, raised: 0xeceff3u32, overlay: 0xe7ebf0u32, selected: 0xdce6f1u32, foreground: 0x101418u32, muted: 0x3c4753u32, subtle: 0x566574u32, accent: 0x1b4d91u32 }) }
+    if id == "paper" { return .Some(Palette { id: "paper", mode: .Light, background: 0xfffdf7u32, surface: 0xf5f0e5u32, raised: 0xece5d7u32, overlay: 0xe8dfcfu32, selected: 0xded2bfu32, foreground: 0x201c16u32, muted: 0x4b4033u32, subtle: 0x655746u32, accent: 0x744f24u32 }) }
+    if id == "warm-ivory" { return .Some(Palette { id: "warm-ivory", mode: .Light, background: 0xfffaf0u32, surface: 0xf4ecdcu32, raised: 0xeaddc5u32, overlay: 0xe5d7bbu32, selected: 0xdac9a8u32, foreground: 0x211b12u32, muted: 0x4e4436u32, subtle: 0x655847u32, accent: 0x6d4c20u32 }) }
+    if id == "cloud" { return .Some(Palette { id: "cloud", mode: .Light, background: 0xf8fafcu32, surface: 0xf0f4f8u32, raised: 0xe3eaf0u32, overlay: 0xdce5edu32, selected: 0xd0deebu32, foreground: 0x121b25u32, muted: 0x3a4b5cu32, subtle: 0x526678u32, accent: 0x245f90u32 }) }
+    if id == "silver-slate" { return .Some(Palette { id: "silver-slate", mode: .Light, background: 0xf4f6f8u32, surface: 0xe9edf1u32, raised: 0xdce2e8u32, overlay: 0xd5dde4u32, selected: 0xc7d3deu32, foreground: 0x17202au32, muted: 0x43515fu32, subtle: 0x5a6a79u32, accent: 0x345b78u32 }) }
+    if id == "sky" { return .Some(Palette { id: "sky", mode: .Light, background: 0xf4faffu32, surface: 0xe7f3ffu32, raised: 0xd7eafeu32, overlay: 0xcfe6fbu32, selected: 0xbddcf7u32, foreground: 0x102438u32, muted: 0x39556fu32, subtle: 0x526e88u32, accent: 0x005ea8u32 }) }
+    if id == "lavender" { return .Some(Palette { id: "lavender", mode: .Light, background: 0xfaf7ffu32, surface: 0xf1ebfbu32, raised: 0xe7def7u32, overlay: 0xded2f3u32, selected: 0xd2c0efu32, foreground: 0x211530u32, muted: 0x4c3c63u32, subtle: 0x62527au32, accent: 0x603596u32 }) }
+    if id == "rose" { return .Some(Palette { id: "rose", mode: .Light, background: 0xfff7f8u32, surface: 0xf9e9edu32, raised: 0xf2dce2u32, overlay: 0xeed3dau32, selected: 0xe5c2cdu32, foreground: 0x27151bu32, muted: 0x573c45u32, subtle: 0x704f59u32, accent: 0x922744u32 }) }
+    if id == "seafoam" { return .Some(Palette { id: "seafoam", mode: .Light, background: 0xf3fbf8u32, surface: 0xe5f4efu32, raised: 0xd6ebe3u32, overlay: 0xcce7dcu32, selected: 0xbce0d1u32, foreground: 0x12241du32, muted: 0x3d564bu32, subtle: 0x536b60u32, accent: 0x176b54u32 }) }
+    if id == "sage" { return .Some(Palette { id: "sage", mode: .Light, background: 0xf5f8f2u32, surface: 0xeaf0e3u32, raised: 0xdce6d2u32, overlay: 0xd2dfc5u32, selected: 0xc1d3b0u32, foreground: 0x192316u32, muted: 0x45533cu32, subtle: 0x5e6d54u32, accent: 0x365619u32 }) }
+    if id == "solarized-light" { return .Some(Palette { id: "solarized-light", mode: .Light, background: 0xfdf6e3u32, surface: 0xeee8d5u32, raised: 0xe4ddc5u32, overlay: 0xded7bfu32, selected: 0xd2c9aeu32, foreground: 0x073642u32, muted: 0x354a52u32, subtle: 0x687980u32, accent: 0x005585u32 }) }
+    if id == "high-contrast-light" { return .Some(Palette { id: "high-contrast-light", mode: .Light, background: 0xffffffu32, surface: 0xf2f2f2u32, raised: 0xe5e5e5u32, overlay: 0xdcdcdcu32, selected: 0xcfcfcfu32, foreground: 0x000000u32, muted: 0x222222u32, subtle: 0x383838u32, accent: 0x0030ccu32 }) }
+    .None
+}
+
+pub fn apply(base: tui.Theme, name: str) -> tui.Theme {
+    let Some(colors) = definition(name) else { return base.clone() }
+    let theme = base.clone()
+    theme.mode = colors.mode
+    theme.sunken = tui.Color.hex(colors.background)
+    theme.base = tui.Color.hex(colors.surface)
+    theme.raised = tui.Color.hex(colors.raised)
+    theme.overlay = tui.Color.hex(colors.overlay)
+    theme.selected = tui.Color.hex(colors.selected)
+    theme.text = tui.InkPen { foreground: tui.Color.hex(colors.foreground), attributes: theme.text.attributes }
+    theme.title = tui.InkPen { foreground: tui.Color.hex(colors.foreground), attributes: theme.title.attributes }
+    theme.quiet = tui.InkPen { foreground: tui.Color.hex(colors.muted), attributes: theme.quiet.attributes }
+    let subtle = if colors.mode is .Light { colors.foreground } else { colors.subtle }
+    theme.faint = tui.InkPen { foreground: tui.Color.hex(subtle), attributes: theme.faint.attributes }
+    theme.accent = tui.InkPen { foreground: tui.Color.hex(colors.accent), attributes: theme.accent.attributes }
+    theme.link = tui.InkPen { foreground: tui.Color.hex(colors.accent), attributes: theme.link.attributes }
+    theme.border = tui.Color.hex(colors.subtle)
+    theme.border_focus = tui.Color.hex(colors.accent)
+    theme
+}
+
+pub fn valid(name: str) -> bool {
+    definition(name).is_some()
+}
+
+priv fn linear_channel(channel: u32) -> f64 {
+    let srgb = channel.to_f64() / 255.0
+    if srgb <= 0.04045 { srgb / 12.92 } else { std.f64.pow((srgb + 0.055) / 1.055, 2.4) }
+}
+
+priv fn luminance(color: u32) -> f64 {
+    let red = linear_channel((color >> 16) & 255)
+    let green = linear_channel((color >> 8) & 255)
+    let blue = linear_channel(color & 255)
+    0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+priv fn contrast_ratio(first: u32, second: u32) -> f64 {
+    let first_luminance = luminance(first)
+    let second_luminance = luminance(second)
+    let lighter = if first_luminance > second_luminance { first_luminance } else { second_luminance }
+    let darker = if first_luminance > second_luminance { second_luminance } else { first_luminance }
+    (lighter + 0.05) / (darker + 0.05)
+}
+
+priv fn accessible_on_surfaces(color: u32, palette: Palette) -> bool {
+    contrast_ratio(color, palette.background) >= 4.5 &&
+    contrast_ratio(color, palette.surface) >= 4.5 &&
+    contrast_ratio(color, palette.raised) >= 4.5 &&
+    contrast_ratio(color, palette.overlay) >= 4.5 &&
+    contrast_ratio(color, palette.selected) >= 4.5
+}
+
+priv fn passes_contrast(name: str) -> bool {
+    let Some(palette) = definition(name) else { return false }
+    let subtle = if palette.mode is .Light { palette.foreground } else { palette.subtle }
+    accessible_on_surfaces(palette.foreground, palette) &&
+    accessible_on_surfaces(palette.muted, palette) &&
+    accessible_on_surfaces(subtle, palette) &&
+    accessible_on_surfaces(palette.accent, palette)
+}
+
+test "all named dark and light palettes resolve with accessible semantic colors" {
+    assert valid("onyx") && passes_contrast("onyx") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "onyx").mode is .Dark
+    assert valid("graphite") && passes_contrast("graphite") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "graphite").mode is .Dark
+    assert valid("midnight-navy") && passes_contrast("midnight-navy") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "midnight-navy").mode is .Dark
+    assert valid("twilight-purple") && passes_contrast("twilight-purple") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "twilight-purple").mode is .Dark
+    assert valid("deep-space") && passes_contrast("deep-space") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "deep-space").mode is .Dark
+    assert valid("ocean") && passes_contrast("ocean") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "ocean").mode is .Dark
+    assert valid("forest") && passes_contrast("forest") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "forest").mode is .Dark
+    assert valid("ember") && passes_contrast("ember") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "ember").mode is .Dark
+    assert valid("burgundy") && passes_contrast("burgundy") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "burgundy").mode is .Dark
+    assert valid("teal") && passes_contrast("teal") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "teal").mode is .Dark
+    assert valid("solarized-dark") && passes_contrast("solarized-dark") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "solarized-dark").mode is .Dark
+    assert valid("high-contrast-dark") && passes_contrast("high-contrast-dark") && apply(tui.Theme.dark(terminal.ColorDepth.Truecolor), "high-contrast-dark").mode is .Dark
+    assert valid("snow") && passes_contrast("snow") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "snow").mode is .Light
+    assert valid("paper") && passes_contrast("paper") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "paper").mode is .Light
+    assert valid("warm-ivory") && passes_contrast("warm-ivory") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "warm-ivory").mode is .Light
+    assert valid("cloud") && passes_contrast("cloud") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "cloud").mode is .Light
+    assert valid("silver-slate") && passes_contrast("silver-slate") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "silver-slate").mode is .Light
+    assert valid("sky") && passes_contrast("sky") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "sky").mode is .Light
+    assert valid("lavender") && passes_contrast("lavender") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "lavender").mode is .Light
+    assert valid("rose") && passes_contrast("rose") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "rose").mode is .Light
+    assert valid("seafoam") && passes_contrast("seafoam") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "seafoam").mode is .Light
+    assert valid("sage") && passes_contrast("sage") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "sage").mode is .Light
+    assert valid("solarized-light") && passes_contrast("solarized-light") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "solarized-light").mode is .Light
+    assert valid("high-contrast-light") && passes_contrast("high-contrast-light") && apply(tui.Theme.light(terminal.ColorDepth.Truecolor), "high-contrast-light").mode is .Light
+    assert !valid("unknown")
+}

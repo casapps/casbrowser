@@ -1,0 +1,272 @@
+namespace casbrowser.localization
+
+const LANGUAGES: [str; 6] = ["en", "es", "fr", "de", "it", "ar"]
+
+pub fn selected_language() -> str needs { std.sys.Env } {
+    let locale = try {
+        std.os.env("LC_ALL")?
+    } catch {
+        std.NotFound { .. } => try {
+            std.os.env("LANG")?
+        } catch {
+            std.NotFound { .. } => "en",
+        },
+    }
+    for language in LANGUAGES {
+        if locale.starts_with(language) {
+            return language
+        }
+    }
+    "en"
+}
+
+pub fn load_catalog() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let language = selected_language()
+    let name = "${language}.json"
+    let configured = try {
+        std.os.env("CASBROWSER_LOCALE_DIR")?
+    } catch {
+        std.NotFound { .. } => "src/common/i18n/locales",
+    }
+    let configured_path = "${configured}/${name}"
+    if std.sys.Fs.exists(configured_path)? {
+        return std.sys.Fs.read_text(configured_path)?
+    }
+    let artifact_path = "locales/${name}"
+    if std.sys.Fs.exists(artifact_path)? {
+        return std.sys.Fs.read_text(artifact_path)?
+    }
+    let installed_path = "/usr/share/casbrowser/locales/${name}"
+    std.sys.Fs.read_text(installed_path)?
+}
+
+fn valid_plural(items: std.json.Cursor, category: str) -> bool fails { std.json.Bad } {
+    !items.field(category)?.as_str()?.trim().is_empty()
+}
+
+pub fn validate_catalog(catalog: str) -> bool fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    let metadata = root.field("meta")?
+    let language = metadata.field("language")?.as_str()?
+    let _ = metadata.field("name")?.as_str()?
+    let _ = metadata.field("native_name")?.as_str()?
+    let direction = metadata.field("direction")?.as_str()?
+    if direction != "ltr" && direction != "rtl" { return false }
+    let _ = metadata.field("version")?.as_str()?
+    let format = root.field("format")?
+    let _ = format.field("date")?.as_str()?
+    let _ = format.field("time")?.as_str()?
+    let _ = format.field("datetime")?.as_str()?
+    let common = root.field("common")?
+    let _ = common.field("save")?.as_str()?
+    let _ = common.field("cancel")?.as_str()?
+    let _ = common.field("close")?.as_str()?
+    let _ = common.field("loading")?.as_str()?
+    let errors = root.field("errors")?
+    let _ = errors.field("invalid_url")?.as_str()?
+    let _ = errors.field("navigation_failed")?.as_str()?
+    let _ = errors.field("license_unavailable")?.as_str()?
+    let _ = errors.field("locale_unavailable")?.as_str()?
+    let browser = root.field("browser")?
+    let _ = browser.field("open_url")?.as_str()?
+    let _ = browser.field("version_label")?.as_str()?
+    let _ = browser.field("commit_label")?.as_str()?
+    let _ = browser.field("build_date_label")?.as_str()?
+    let _ = browser.field("usage")?.as_str()?
+    let gui = root.field("gui")?
+    let _ = gui.field("back")?.as_str()?
+    let _ = gui.field("forward")?.as_str()?
+    let tui = root.field("tui")?
+    let _ = tui.field("licenses_title")?.as_str()?
+    let _ = tui.field("link_hint")?.as_str()?
+    let _ = tui.field("bookmark_hint")?.as_str()?
+    let _ = tui.field("quit_hint")?.as_str()?
+    let search = root.field("search")?
+    let _ = search.field("choose_provider")?.as_str()?
+    let _ = search.field("searxng_endpoint")?.as_str()?
+    let _ = search.field("template_endpoint")?.as_str()?
+    let _ = search.field("saved")?.as_str()?
+    let _ = search.field("invalid")?.as_str()?
+    let _ = search.field("input_required")?.as_str()?
+    let bookmarks = root.field("bookmarks")?
+    let _ = bookmarks.field("title")?.as_str()?
+    let _ = bookmarks.field("added")?.as_str()?
+    let _ = bookmarks.field("removed")?.as_str()?
+    let _ = bookmarks.field("already_saved")?.as_str()?
+    let _ = bookmarks.field("empty")?.as_str()?
+    let _ = bookmarks.field("not_found")?.as_str()?
+    let _ = bookmarks.field("invalid")?.as_str()?
+    let calendar = root.field("calendar")?
+    let months = calendar.field("months")?
+    let _ = months.index(0)?.as_str()?
+    let _ = months.index(11)?.as_str()?
+    let _ = calendar.field("digits")?.as_str()?
+    let periods = calendar.field("day_periods")?
+    let _ = periods.field("am")?.as_str()?
+    let _ = periods.field("pm")?.as_str()?
+    let items = root.field("plurals")?.field("items")?
+    if !valid_plural(items, "one")? || !valid_plural(items, "other")? { return false }
+    if language == "es" || language == "fr" || language == "it" {
+        if !valid_plural(items, "many")? { return false }
+    }
+    if language == "ar" {
+        if !valid_plural(items, "zero")? || !valid_plural(items, "two")? ||
+            !valid_plural(items, "few")? || !valid_plural(items, "many")? { return false }
+    }
+    language == "en" || language == "es" || language == "fr" || language == "de" || language == "it" || language == "ar"
+}
+
+pub fn validate_shipped_catalogs() -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    for expected_language in LANGUAGES {
+        let source_path = "src/common/i18n/locales/${expected_language}.json"
+        let artifact_path = "locales/${expected_language}.json"
+        let installed_path = "/usr/share/casbrowser/locales/${expected_language}.json"
+        let catalog = if std.sys.Fs.exists(source_path)? {
+            std.sys.Fs.read_text(source_path)?
+        } else if std.sys.Fs.exists(artifact_path)? {
+            std.sys.Fs.read_text(artifact_path)?
+        } else {
+            std.sys.Fs.read_text(installed_path)?
+        }
+        if !validate_catalog(catalog)? { return false }
+        let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+        let language = root.field("meta")?.field("language")?.as_str()?
+        if language != expected_language { return false }
+    }
+    true
+}
+
+pub fn invalid_url_message(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("errors")?.field("invalid_url")?.as_str()?
+}
+
+pub fn navigation_failed_message(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("errors")?.field("navigation_failed")?.as_str()?
+}
+
+pub fn gui_back_label(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("gui")?.field("back")?.as_str()?
+}
+
+pub fn gui_forward_label(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("gui")?.field("forward")?.as_str()?
+}
+
+pub fn loading_label(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("common")?.field("loading")?.as_str()?
+}
+
+pub fn license_unavailable_message(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("errors")?.field("license_unavailable")?.as_str()?
+}
+
+pub fn usage_message(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("browser")?.field("usage")?.as_str()?
+}
+
+pub fn version_label(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("browser")?.field("version_label")?.as_str()?
+}
+
+pub fn commit_label(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("browser")?.field("commit_label")?.as_str()?
+}
+
+pub fn build_date_label(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("browser")?.field("build_date_label")?.as_str()?
+}
+
+pub fn tui_quit_hint(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("tui")?.field("quit_hint")?.as_str()?
+}
+
+pub fn tui_licenses_title(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("tui")?.field("licenses_title")?.as_str()?
+}
+
+pub fn tui_link_hint(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("tui")?.field("link_hint")?.as_str()?
+}
+
+pub fn tui_bookmark_hint(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("tui")?.field("bookmark_hint")?.as_str()?
+}
+
+pub fn search_choose_provider(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("search")?.field("choose_provider")?.as_str()?
+}
+
+pub fn search_searxng_endpoint(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("search")?.field("searxng_endpoint")?.as_str()?
+}
+
+pub fn search_template_endpoint(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("search")?.field("template_endpoint")?.as_str()?
+}
+
+pub fn search_saved(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("search")?.field("saved")?.as_str()?
+}
+
+pub fn search_invalid(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("search")?.field("invalid")?.as_str()?
+}
+
+pub fn search_input_required(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("search")?.field("input_required")?.as_str()?
+}
+
+pub fn bookmarks_title(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("bookmarks")?.field("title")?.as_str()?
+}
+
+pub fn bookmarks_added(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("bookmarks")?.field("added")?.as_str()?
+}
+
+pub fn bookmarks_removed(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("bookmarks")?.field("removed")?.as_str()?
+}
+
+pub fn bookmarks_already_saved(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("bookmarks")?.field("already_saved")?.as_str()?
+}
+
+pub fn bookmarks_empty(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("bookmarks")?.field("empty")?.as_str()?
+}
+
+pub fn bookmarks_not_found(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("bookmarks")?.field("not_found")?.as_str()?
+}
+
+pub fn bookmarks_invalid(catalog: str) -> str fails { std.json.Bad } {
+    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
+    root.field("bookmarks")?.field("invalid")?.as_str()?
+}

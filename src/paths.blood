@@ -1,0 +1,71 @@
+namespace casbrowser.paths
+
+pub struct Roots {
+    pub home: str,
+    pub config_home: str,
+    pub data_home: str,
+    pub cache_home: str,
+    pub state_home: str,
+}
+
+pub struct Paths {
+    pub config_dir: str,
+    pub config_file: str,
+    pub data_dir: str,
+    pub cache_dir: str,
+    pub log_dir: str,
+}
+
+fn absolute_or(value: str, fallback: str) -> str {
+    if value.starts_with("/") { value.clone() } else { fallback.clone() }
+}
+
+pub fn resolve(roots: Roots) -> Option<Paths> {
+    if !roots.home.starts_with("/") { return .None }
+    let config_home = absolute_or(roots.config_home, "${roots.home}/.config")
+    let data_home = absolute_or(roots.data_home, "${roots.home}/.local/share")
+    let cache_home = absolute_or(roots.cache_home, "${roots.home}/.cache")
+    let state_home = absolute_or(roots.state_home, "${roots.home}/.local/state")
+    let config_dir = "${config_home}/casapps/casbrowser"
+    .Some(Paths {
+        config_dir,
+        config_file: "${config_dir}/config.json",
+        data_dir: "${data_home}/casapps/casbrowser",
+        cache_dir: "${cache_home}/casapps/casbrowser",
+        log_dir: "${state_home}/casapps/casbrowser/logs",
+    })
+}
+
+pub fn current() -> Option<Paths> needs { std.sys.Env } {
+    resolve(Roots {
+        home: casbrowser.runtime_mode.environment("HOME"),
+        config_home: casbrowser.runtime_mode.environment("XDG_CONFIG_HOME"),
+        data_home: casbrowser.runtime_mode.environment("XDG_DATA_HOME"),
+        cache_home: casbrowser.runtime_mode.environment("XDG_CACHE_HOME"),
+        state_home: casbrowser.runtime_mode.environment("XDG_STATE_HOME"),
+    })
+}
+
+test "per-user paths follow absolute XDG overrides and stable app identifiers" {
+    let paths = resolve(Roots {
+        home: "/home/alice",
+        config_home: "/mnt/config",
+        data_home: "",
+        cache_home: "/mnt/cache",
+        state_home: "relative/state",
+    }) ?? Paths {
+        config_dir: "",
+        config_file: "",
+        data_dir: "",
+        cache_dir: "",
+        log_dir: "",
+    }
+    assert paths.config_file == "/mnt/config/casapps/casbrowser/config.json"
+    assert paths.data_dir == "/home/alice/.local/share/casapps/casbrowser"
+    assert paths.cache_dir == "/mnt/cache/casapps/casbrowser"
+    assert paths.log_dir == "/home/alice/.local/state/casapps/casbrowser/logs"
+}
+
+test "per-user path resolution requires an absolute home directory" {
+    assert resolve(Roots { home: "relative", config_home: "", data_home: "", cache_home: "", state_home: "" }) is .None
+}

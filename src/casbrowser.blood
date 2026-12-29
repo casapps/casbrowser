@@ -1,0 +1,455 @@
+namespace casbrowser
+
+@derive(cli.Command)
+pub struct OpenCommand {
+    @cli.Command(positional: true, help: "")
+    url: str,
+}
+
+fn metadata_summary(catalog: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let data = version_info.load_data()?
+    version_info.summary(data, version_info.Labels {
+        version: localization.version_label(catalog)?,
+        commit: localization.commit_label(catalog)?,
+        build_date: localization.build_date_label(catalog)?,
+    })?
+}
+
+fn license_document(catalog: str) -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let info = metadata_summary(catalog)?
+    let text = license.load_text()?
+    "${info}\n\n${text}"
+}
+
+fn bookmark_file_path() -> str needs { std.sys.Env } {
+    match paths.current() {
+        .Some(app_paths) => "${app_paths.data_dir}/bookmarks.txt",
+        .None => "",
+    }
+}
+
+fn requested_standard_flag(arguments: [str], long_name: str, short_name: str) -> bool {
+    let pending_values = 0u64
+    for argument in arguments {
+        if pending_values > 0u64 {
+            pending_values = pending_values - 1u64
+            continue
+        }
+        if argument == long_name || argument == short_name { return true }
+        if argument == "--set-search-template" {
+            pending_values = 2u64
+        } else if argument == "--ui" || argument == "--color" || argument == "--bookmark" || argument == "--remove-bookmark" || argument == "--set-search-provider" {
+            pending_values = 1u64
+        }
+    }
+    false
+}
+
+fn shell_option_index(arguments: [str]) -> Option<u64> {
+    let pending_values = 0u64
+    for index in 0..arguments.len() {
+        let argument = arguments[index]
+        if pending_values > 0u64 {
+            pending_values = pending_values - 1u64
+            continue
+        }
+        if argument == "--shell" { return .Some(index) }
+        if argument == "--set-search-template" {
+            pending_values = 2u64
+        } else if argument == "--ui" || argument == "--color" || argument == "--bookmark" || argument == "--remove-bookmark" || argument == "--set-search-provider" {
+            pending_values = 1u64
+        }
+    }
+    .None
+}
+
+pub fn main() -> u8 {
+    provide { http.Client.Host, ui.WindowHost, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+    try {
+        let catalog = localization.load_catalog()?
+        if !localization.validate_catalog(catalog)? || !localization.validate_shipped_catalogs()? { return 2 }
+        let base_usage = localization.usage_message(catalog)?
+        let usage = "${base_usage}\n${completion.help_options()?}"
+        let arguments = std.os.args()
+        if requested_standard_flag(arguments.view_of(), "--version", "-v") {
+            std.sys.Stdio.write_out(metadata_summary(catalog)?)?
+            std.sys.Stdio.write_out("\n")?
+            return 0
+        }
+        if requested_standard_flag(arguments.view_of(), "--help", "-h") {
+            std.sys.Stdio.write_out(usage)?
+            std.sys.Stdio.write_out("\n")?
+            return 0
+        }
+        if arguments.len() > 0u64 && arguments[0] == "--_complete" {
+            let suggestions = completion.candidates(arguments.view_of()[1..])
+            for suggestion in suggestions.view_of() {
+                std.sys.Stdio.write_out(suggestion)?
+                std.sys.Stdio.write_out("\n")?
+            }
+            return 0
+        }
+        if shell_option_index(arguments.view_of()) is .Some(shell_index) {
+            let action_index = shell_index + 1u64
+            if action_index >= arguments.len() || (arguments[action_index] != "completions" && arguments[action_index] != "init") {
+                std.sys.Stdio.write_out(usage)?
+                std.sys.Stdio.write_out("\n")?
+                return 2
+            }
+            let shell_index = shell_index + 2u64
+            if shell_index < arguments.len() && shell_index + 1u64 < arguments.len() {
+                std.sys.Stdio.write_out(usage)?
+                std.sys.Stdio.write_out("\n")?
+                return 2
+            }
+            let requested_shell = if shell_index < arguments.len() {
+                completion.normalize_shell(arguments[shell_index]).unwrap_or("")
+            } else {
+                completion.normalize_shell(runtime_mode.environment("SHELL")).unwrap_or("")
+            }
+            if requested_shell.is_empty() {
+                std.sys.Stdio.write_out(usage)?
+                std.sys.Stdio.write_out("\n")?
+                return 2
+            }
+            let output = if arguments[action_index] == "completions" {
+                completion.completion_script(requested_shell)
+            } else {
+                completion.init_command(requested_shell)
+            }
+            let Some(output) = output else {
+                std.sys.Stdio.write_out(usage)?
+                std.sys.Stdio.write_out("\n")?
+                return 2
+            }
+            std.sys.Stdio.write_out(output)?
+            return 0
+        }
+        let show_licenses = false
+        let show_bookmarks = false
+        let adding_bookmark = false
+        let removing_bookmark = false
+        let bookmark_url = ""
+        let awaiting_bookmark = false
+        let awaiting_unbookmark = false
+        let search_provider = ""
+        let search_template_provider = ""
+        let search_template = ""
+        let awaiting_search_provider = false
+        let awaiting_search_template_provider = false
+        let awaiting_search_template = false
+        let force_tui = false
+        let awaiting_ui_value = false
+        let ui_selection = ""
+        let awaiting_color_value = false
+        let color_selection = "auto"
+        let debug_enabled = false
+        let remaining_arguments = Vec.new<str>()
+        for argument in arguments {
+            if awaiting_color_value {
+                color_selection = argument.clone()
+                awaiting_color_value = false
+            } else if awaiting_search_provider {
+                search_provider = argument.clone()
+                awaiting_search_provider = false
+            } else if awaiting_search_template_provider {
+                search_template_provider = argument.clone()
+                awaiting_search_template_provider = false
+                awaiting_search_template = true
+            } else if awaiting_search_template {
+                search_template = argument.clone()
+                awaiting_search_template = false
+            } else if awaiting_bookmark {
+                bookmark_url = argument.clone()
+                awaiting_bookmark = false
+            } else if awaiting_unbookmark {
+                bookmark_url = argument.clone()
+                removing_bookmark = true
+                awaiting_unbookmark = false
+            } else if awaiting_ui_value {
+                ui_selection = argument.clone()
+                awaiting_ui_value = false
+            } else if argument == "--bookmark" {
+                adding_bookmark = true
+                awaiting_bookmark = true
+            } else if argument.starts_with("--bookmark=") {
+                adding_bookmark = true
+                bookmark_url = argument[11..].clone()
+            } else if argument == "--remove-bookmark" {
+                awaiting_unbookmark = true
+            } else if argument.starts_with("--remove-bookmark=") {
+                removing_bookmark = true
+                bookmark_url = argument[18..].clone()
+            } else if argument == "--set-search-provider" {
+                awaiting_search_provider = true
+            } else if argument.starts_with("--set-search-provider=") {
+                search_provider = argument[22..].clone()
+            } else if argument == "--set-search-template" {
+                awaiting_search_template_provider = true
+            } else if argument == "--bookmarks" {
+                show_bookmarks = true
+            } else if argument == "--ui" {
+                awaiting_ui_value = true
+            } else if argument.starts_with("--ui=") {
+                ui_selection = argument[5..].clone()
+            } else if argument == "--color" {
+                awaiting_color_value = true
+            } else if argument.starts_with("--color=") {
+                color_selection = argument[8..].clone()
+            } else if argument == "--debug" {
+                debug_enabled = true
+            } else if argument == "--tui" {
+                force_tui = true
+            } else if argument == "--licenses" || argument == "--credits" {
+                show_licenses = true
+            } else {
+                remaining_arguments.push(argument.clone())
+            }
+        }
+        if awaiting_ui_value || awaiting_color_value || !runtime_mode.valid_color_request(color_selection) || awaiting_bookmark || awaiting_unbookmark || awaiting_search_provider || awaiting_search_template_provider || awaiting_search_template || (adding_bookmark && removing_bookmark) || ((search_provider != "" && search_template_provider != "") || (search_template_provider.is_empty() != search_template.is_empty())) || (ui_selection != "" && runtime_mode.parse_mode(ui_selection).is_none()) || (force_tui && ui_selection != "" && ui_selection != "tui") {
+            std.sys.Stdio.write_out(usage)?
+            std.sys.Stdio.write_out("\n")?
+            return 2
+        }
+        let Some(app_paths) = paths.current() else { return 1 }
+        let config_data = if std.sys.Fs.exists(app_paths.config_file)? {
+            std.sys.Fs.read_text(app_paths.config_file)?
+        } else {
+            ""
+        }
+        let explicit_mode = if force_tui { "tui" } else { ui_selection.clone() }
+        let mode = runtime_mode.resolve_mode(
+            explicit_mode,
+            config_data,
+            runtime_mode.environment("CASBROWSER_UI"),
+            runtime_mode.detect(),
+        )
+        let stdout_is_tty = runtime_mode.stdout_is_tty()
+        let color_enabled = runtime_mode.color_enabled(
+            runtime_mode.color_override(color_selection),
+            runtime_mode.environment("NO_COLOR"),
+            runtime_mode.environment("TERM"),
+            config.configured_output_color(config_data),
+            stdout_is_tty,
+        )
+        let use_tui = mode is .Tui && color_enabled && stdout_is_tty
+        let force_gui = mode is .Gui
+        if debug_enabled {
+            let selected_surface = if force_gui { "GUI" } else if use_tui { "TUI" } else { "CLI" }
+            std.sys.Stdio.eprintln("debug: selected ${selected_surface} surface")
+        }
+        if show_licenses {
+            let text = try {
+                license_document(catalog)?
+            } catch {
+                std.sys.IoError { .. } => {
+                    std.sys.Stdio.write_out(localization.license_unavailable_message(catalog)?)?
+                    std.sys.Stdio.write_out("\n")?
+                    return 1
+                },
+                std.Malformed { .. } => {
+                    std.sys.Stdio.write_out(localization.license_unavailable_message(catalog)?)?
+                    std.sys.Stdio.write_out("\n")?
+                    return 1
+                },
+                std.json.Bad { .. } => {
+                    std.sys.Stdio.write_out(localization.license_unavailable_message(catalog)?)?
+                    std.sys.Stdio.write_out("\n")?
+                    return 1
+                },
+            }
+            if use_tui {
+                return tui_surface.run_page(tui_surface.Page {
+                    title: localization.tui_licenses_title(catalog)?,
+                    url: localization.tui_licenses_title(catalog)?,
+                    body: "",
+                    links: Vec.new<html.Link>(),
+                    license_body: text,
+                    license_title: localization.tui_licenses_title(catalog)?,
+                    quit_hint: localization.tui_quit_hint(catalog)?,
+                    link_hint: localization.tui_link_hint(catalog)?,
+                    bookmark_hint: localization.tui_bookmark_hint(catalog)?,
+                    navigation_failed: localization.navigation_failed_message(catalog)?,
+                    bookmarks_file: bookmark_file_path(),
+                    bookmarks_title: localization.bookmarks_title(catalog)?,
+                    bookmarks_empty: localization.bookmarks_empty(catalog)?,
+                    bookmarks_added: localization.bookmarks_added(catalog)?,
+                    bookmarks_already_saved: localization.bookmarks_already_saved(catalog)?,
+                    theme: config.ui_theme()?,
+                    palette: config.ui_palette()?,
+                })
+            }
+            std.sys.Stdio.write_out(text)?
+            return 0
+        }
+        if !search_provider.is_empty() || !search_template_provider.is_empty() {
+            let Some(app_paths) = paths.current() else { return 1 }
+            let provider = if search_template_provider.is_empty() { search_provider.clone() } else { search_template_provider.clone() }
+            let updated = search.update("${app_paths.config_dir}/search.json", provider, search_template)?
+            let message = if updated { localization.search_saved(catalog)? } else { localization.search_invalid(catalog)? }
+            std.sys.Stdio.write_out(std.bytes.of_str(message))?
+            std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+            return if updated { 0 } else { 2 }
+        }
+        if show_bookmarks || adding_bookmark || removing_bookmark {
+            if show_bookmarks {
+                std.sys.Stdio.write_out(std.bytes.of_str(localization.bookmarks_title(catalog)?))?
+                std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+            }
+            let Some(app_paths) = paths.current() else { return 1 }
+            let bookmark_path = "${app_paths.data_dir}/bookmarks.txt"
+            if adding_bookmark || removing_bookmark {
+                if !bookmarks.valid_url(bookmark_url) {
+                    std.sys.Stdio.write_out(std.bytes.of_str(localization.bookmarks_invalid(catalog)?))?
+                    std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+                    return 2
+                }
+                if adding_bookmark {
+                    let changed = bookmarks.add(bookmark_path, bookmark_url)?
+                    let message = if changed { localization.bookmarks_added(catalog)? } else { localization.bookmarks_already_saved(catalog)? }
+                    std.sys.Stdio.write_out(std.bytes.of_str(message))?
+                } else {
+                    let changed = bookmarks.remove(bookmark_path, bookmark_url)?
+                    let message = if changed { localization.bookmarks_removed(catalog)? } else { localization.bookmarks_not_found(catalog)? }
+                    std.sys.Stdio.write_out(std.bytes.of_str(message))?
+                }
+                std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+                if !show_bookmarks { return 0 }
+            }
+            let saved = bookmarks.load(bookmark_path)?
+            if saved.is_empty() {
+                std.sys.Stdio.write_out(std.bytes.of_str(localization.bookmarks_empty(catalog)?))?
+                std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+                return 0
+            }
+            for url in saved.view_of() {
+                std.sys.Stdio.write_out(std.bytes.of_str(url))?
+                std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+            }
+            return 0
+        }
+        let command = try {
+            cli.parse<OpenCommand>(remaining_arguments)?
+        } catch {
+            cli.Usage { .. } => {
+                std.sys.Stdio.write_out(usage)?
+                std.sys.Stdio.write_out("\n")?
+                return 2
+            },
+        }
+        let Some(app_paths) = paths.current() else { return 1 }
+        let settings = search.configure("${app_paths.config_dir}/search.json", catalog)?
+        let Some(search_settings) = settings else {
+            std.sys.Stdio.write_out(localization.search_input_required(catalog)?)?
+            std.sys.Stdio.write_out("\n")?
+            return 2
+        }
+        let is_direct_url = origin.safe_http_url(command.url)
+        let current_url = if is_direct_url {
+            let url = try {
+                std.url.parse(command.url)?
+            } catch {
+                std.Malformed { .. } => {
+                    std.sys.Stdio.write_out(localization.invalid_url_message(catalog)?)?
+                    std.sys.Stdio.write_out("\n")?
+                    return 2
+                },
+            }
+            url.href()
+        } else if command.url.contains("://") {
+            std.sys.Stdio.write_out(localization.invalid_url_message(catalog)?)?
+            std.sys.Stdio.write_out("\n")?
+            return 2
+        } else {
+            let result = search.build_url(search_settings, command.url)?
+            let Some(found) = result else {
+                std.sys.Stdio.write_out(localization.invalid_url_message(catalog)?)?
+                std.sys.Stdio.write_out("\n")?
+                return 2
+            }
+            found
+        }
+        let history = navigation.new()
+        let target = std.url.parse(current_url)?
+        let history = navigation.navigate(history, target)
+        let current_url = navigation.current(history).unwrap_or("")
+        if is_direct_url && !origin.same_url(command.url, current_url)? { return 2 }
+        if debug_enabled { std.sys.Stdio.eprintln("debug: starting page request") }
+        let body = try {
+            network.fetch_text(current_url)?
+        } catch {
+            _ => {
+                if debug_enabled { std.sys.Stdio.eprintln("debug: page request failed") }
+                std.sys.Stdio.write_out(localization.navigation_failed_message(catalog)?)?
+                std.sys.Stdio.write_out("\n")?
+                return 1
+            },
+        }
+        if debug_enabled { std.sys.Stdio.eprintln("debug: page response received") }
+        let content = html.page_content(html.parse(body))?
+        let link_text = html.links_text(content.links.view_of())?
+        if use_tui {
+            let license_text = try {
+                license_document(catalog)?
+            } catch {
+                std.sys.IoError { .. } => {
+                    std.sys.Stdio.write_out(localization.license_unavailable_message(catalog)?)?
+                    std.sys.Stdio.write_out("\n")?
+                    return 1
+                },
+                std.Malformed { .. } => {
+                    std.sys.Stdio.write_out(localization.license_unavailable_message(catalog)?)?
+                    std.sys.Stdio.write_out("\n")?
+                    return 1
+                },
+                std.json.Bad { .. } => {
+                    std.sys.Stdio.write_out(localization.license_unavailable_message(catalog)?)?
+                    std.sys.Stdio.write_out("\n")?
+                    return 1
+                },
+            }
+            return tui_surface.run_page(tui_surface.Page {
+                title: if content.title.is_empty() { current_url.clone() } else { content.title.clone() },
+                url: current_url,
+                body: content.text,
+                links: content.links,
+                license_body: license_text,
+                license_title: localization.tui_licenses_title(catalog)?,
+                quit_hint: localization.tui_quit_hint(catalog)?,
+                link_hint: localization.tui_link_hint(catalog)?,
+                bookmark_hint: localization.tui_bookmark_hint(catalog)?,
+                navigation_failed: localization.navigation_failed_message(catalog)?,
+                bookmarks_file: "${app_paths.data_dir}/bookmarks.txt",
+                bookmarks_title: localization.bookmarks_title(catalog)?,
+                bookmarks_empty: localization.bookmarks_empty(catalog)?,
+                bookmarks_added: localization.bookmarks_added(catalog)?,
+                bookmarks_already_saved: localization.bookmarks_already_saved(catalog)?,
+                theme: config.ui_theme()?,
+                palette: config.ui_palette()?,
+            })
+        }
+        if force_gui {
+            return gui.run_page(gui.Page {
+                title: if content.title.is_empty() { current_url.clone() } else { content.title.clone() },
+                url: current_url,
+                body: content.text,
+                links: content.links,
+                navigation_failed: localization.navigation_failed_message(catalog)?,
+                loading_label: localization.loading_label(catalog)?,
+                back_label: localization.gui_back_label(catalog)?,
+                forward_label: localization.gui_forward_label(catalog)?,
+            })?
+        }
+        std.sys.Stdio.write_out(content.text)?
+        if !link_text.is_empty() {
+            std.sys.Stdio.write_out("\n")?
+            std.sys.Stdio.write_out(link_text)?
+        }
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.json.Bad { .. } => 2,
+        std.Malformed { .. } => 2,
+    }
+    }
+}

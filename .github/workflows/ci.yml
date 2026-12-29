@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: ${{ matrix.target }} checks and release build
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: casjaysdev/blood:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-26.04
+          - target: linux-arm64
+            runner: ubuntu-26.04-arm
+    env:
+      RUN_ID: ${{ github.run_id }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check workflow action and image pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p "$BLOOD_PKG_CACHE"
+          while IFS= read -r action; do
+            if [[ ! "$action" =~ ^[[:space:]]*uses:[[:space:]][^[:space:]]+@[0-9a-f]{40}([[:space:]]|$) ]]; then
+              printf 'Unpinned workflow action: %s\n' "$action" >&2
+              exit 1
+            fi
+          done < <(grep -Rh --include='*.yml' '^[[:space:]]*uses:' .github/workflows)
+          while IFS= read -r image; do
+            image_ref="${image#*image: }"
+            if [[ "$image_ref" != 'casjaysdev/blood:latest' \
+              && ! "$image_ref" =~ @sha256:[0-9a-f]{64}$ ]]; then
+              printf 'Unpinned workflow image: %s\n' "$image_ref" >&2
+              exit 1
+            fi
+          done < <(grep -Rh --include='*.yml' '^[[:space:]]*image:' .github/workflows)
+          while IFS= read -r image; do
+            if [[ ! "$image" =~ @sha256:[0-9a-f]{64}$ ]]; then
+              printf 'Unpinned image in docker/Dockerfile: %s\n' "$image" >&2
+              exit 1
+            fi
+          done < <(awk '$1 == "FROM" { print $2 }' docker/Dockerfile)
+
+      - name: Check package graph, source, tests, and release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          export BLOOD_PKG_CACHE="$RUNNER_TEMP/casbrowser-blood-cache"
+          output_dir="$RUNNER_TEMP/casbrowser-$RUN_ID-$TARGET"
+          mkdir -p "$output_dir" "$BLOOD_PKG_CACHE"
+          blood pkg fetch
+          blood pkg lock --offline
+          blood check
+          blood lint
+          blood test
+          blood build casbrowser.main --release --target "$TARGET" \
+            -o "$output_dir/casbrowser-$TARGET"
+          mkdir -p "$output_dir/locales"
+          cp src/common/i18n/locales/*.json "$output_dir/locales/"
+          cp LICENSE.md "$output_dir/"
+          version="$(cat release.txt)"
+          build_epoch="$(date -u +%s)"
+          build_date="$(date -u +%Y-%m-%d)"
+          printf '{"version":"%s","commit":"%s","build_epoch":%s,"build_date":"%s"}\n' \
+            "$version" "$GITHUB_SHA" "$build_epoch" "$build_date" \
+            > "$output_dir/build-info.json"
+          (
+            cd "$output_dir"
+            "./casbrowser-$TARGET" --version
+            "./casbrowser-$TARGET" --licenses > /dev/null
+          )
+
+      - name: Upload tested release artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: casbrowser-${{ matrix.target }}
+          path: ${{ runner.temp }}/casbrowser-${{ github.run_id }}-${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 7
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Scan commit range
+        uses: trufflesecurity/trufflehog@3dc82c45120c916f3c5bbc5d56f4a75bbb70cb47 # v3.101.0
+        with:
+          version: 3.101.0
+          extra_args: --results=verified,unknown --exclude-paths=.github/trufflehog-exclude.txt

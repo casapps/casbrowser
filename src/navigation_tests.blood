@@ -1,0 +1,50 @@
+namespace casbrowser.navigation
+
+test "new history has no current page" {
+    let history = new()
+    assert length(history) == 0
+    assert current(history).is_none()
+}
+
+test "back and forward move through visited pages" {
+    let history = new()
+    let history = navigate(history, std.url.parse("https://example.org/one")?)
+    let history = navigate(history, std.url.parse("https://example.org/two")?)
+    assert back_target(history).unwrap_or("") == "https://example.org/one"
+    assert forward_target(history).is_none()
+    let history = back(history)
+    assert current(history).unwrap_or("") == "https://example.org/one"
+    assert back_target(history).is_none()
+    assert forward_target(history).unwrap_or("") == "https://example.org/two"
+    let history = forward(history)
+    assert current(history).unwrap_or("") == "https://example.org/two"
+}
+
+test "history targets remain unchanged until navigation succeeds" {
+    let history = new()
+    let history = navigate(history, std.url.parse("https://example.org/one")?)
+    let history = navigate(history, std.url.parse("https://example.org/two")?)
+    assert back_target(history).unwrap_or("") == "https://example.org/one"
+    assert current(history).unwrap_or("") == "https://example.org/two"
+}
+
+test "new navigation discards the forward branch" {
+    let history = new()
+    let history = navigate(history, std.url.parse("https://example.org/one")?)
+    let history = navigate(history, std.url.parse("https://example.org/two")?)
+    let history = back(history)
+    let history = navigate(history, std.url.parse("https://example.org/three")?)
+    assert length(history) == 2
+    assert current(history).unwrap_or("") == "https://example.org/three"
+    let history = back(history)
+    assert current(history).unwrap_or("") == "https://example.org/one"
+    let history = forward(history)
+    assert current(history).unwrap_or("") == "https://example.org/three"
+}
+
+test "link resolution follows WHATWG URL rules and permits only HTTP(S)" {
+    assert resolve_link("https://example.org/dir/page", "../next?x=1")?.unwrap_or("") == "https://example.org/next?x=1"
+    assert resolve_link("https://example.org/dir/page", "//other.example/path")?.unwrap_or("") == "https://other.example/path"
+    assert resolve_link("https://example.org/dir/page", "javascript:alert(1)")?.is_none()
+    assert resolve_link("https://example.org/dir/page", "https://user:password@other.example/")?.is_none()
+}

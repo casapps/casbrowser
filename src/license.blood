@@ -1,0 +1,19 @@
+namespace casbrowser.license
+
+pub fn load_text() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let configured: Option<str> = try {
+        .Some(std.os.env("CASBROWSER_LICENSE_PATH")?)
+    } catch {
+        std.NotFound { .. } => .None,
+    }
+    match configured {
+        .Some(path) => std.sys.Fs.read_text(path)?,
+        .None => {
+            if std.sys.Fs.exists("LICENSE.md")? {
+                std.sys.Fs.read_text("LICENSE.md")?
+            } else {
+                std.sys.Fs.read_text("/usr/share/licenses/casbrowser/LICENSE.md")?
+            }
+        },
+    }
+}

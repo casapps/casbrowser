@@ -1,0 +1,20 @@
+namespace casbrowser.origin
+
+test "origin equality includes scheme and host" {
+    assert same_url("https://example.org/a", "https://example.org/b")?
+    assert !same_url("https://example.org/", "http://example.org/")?
+    assert !same_url("https://example.org/", "https://other.example.org/")?
+}
+
+test "supported web URL schemes are case-insensitive" {
+    assert supports_http("HTTP://example.org/")
+    assert supports_http("Https://example.org/")
+    assert !supports_http("file:///tmp/page")
+}
+
+test "safe web URLs reject authority userinfo but allow at signs in paths" {
+    assert safe_http_url("https://example.org/@profile")
+    assert !safe_http_url("https://user@example.org/")
+    assert !safe_http_url("http://user:password@example.org/")
+    assert !safe_http_url("https://user%40name@example.org/")
+}

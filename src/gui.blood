@@ -1,0 +1,232 @@
+namespace casbrowser.gui
+
+pub struct Page {
+    pub title: str,
+    pub url: str,
+    pub body: str,
+    pub links: Vec<casbrowser.html.Link>,
+    pub navigation_failed: str,
+    pub loading_label: str,
+    pub back_label: str,
+    pub forward_label: str,
+}
+
+struct State {
+    title: str,
+    url: str,
+    body: str,
+    links: Vec<casbrowser.html.Link>,
+    history: casbrowser.navigation.History,
+    navigation_failed: str,
+    loading_label: str,
+    back_label: str,
+    forward_label: str,
+    status: str,
+    loading: bool,
+}
+
+@derive(Copy)
+enum HistoryMove {
+    New,
+    Back,
+    Forward,
+}
+
+enum Message {
+    OpenLink { href: str },
+    Back,
+    Forward,
+    Load { url: str, history_move: HistoryMove },
+}
+
+fn draw(state: State, mut view: ui.View<Message>) {
+    view.col("page", ui.Box { gap: 12.0 }) { mut view =>
+        view.text("title", state.title, ui.StyleId.none())
+        view.text("url", state.url, ui.StyleId.none())
+        if !state.loading {
+            view.row("history", ui.Box { gap: 8.0 }) { mut view =>
+                if casbrowser.navigation.back_target(state.history).is_some() {
+                    view.button("back", state.back_label, Message.Back)
+                }
+                if casbrowser.navigation.forward_target(state.history).is_some() {
+                    view.button("forward", state.forward_label, Message.Forward)
+                }
+            }
+        }
+        view.text("content", state.body, ui.StyleId.none())
+        if !state.loading {
+            for index in 0..state.links.len() {
+                let Some(link) = state.links.get_view(index) else { continue }
+                view.button("link-${index}", "${link.label} — ${link.href}", Message.OpenLink { href: link.href.clone() })
+            }
+        }
+        if !state.status.is_empty() { view.text("status", state.status, ui.StyleId.none()) }
+    }
+}
+
+fn start_navigation(mut state: State, move url: str, history_move: HistoryMove, mut commands: ui.Cmds<Message>) {
+    if state.loading { return }
+    state.loading = true
+    state.status = state.loading_label.clone()
+    commands.after(std.time.millis(20i64), Message.Load { url, history_move })
+}
+
+fn finish_navigation(mut state: State, move url: str, history_move: HistoryMove) needs { http.Client } {
+    let response = try {
+        casbrowser.network.fetch_text(url)?
+    } catch {
+        http.ClientError.Request { .. } => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+        http.ClientError.Response { .. } => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+        casbrowser.network.Error.HttpsDowngrade => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+        casbrowser.network.Error.InvalidRedirect => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+        casbrowser.network.Error.TooManyRedirects => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+        casbrowser.network.Error.UnsafeUrl => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+    }
+    let content = try {
+        casbrowser.html.page_content(casbrowser.html.parse(response))?
+    } catch {
+        std.Malformed { .. } => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+    }
+    let parsed_url: Option<std.url.Url> = try {
+        .Some(std.url.parse(url)?)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
+    let Some(parsed_url) = parsed_url else {
+        state.loading = false
+        state.status = state.navigation_failed.clone()
+        return
+    }
+    match history_move {
+        .New => state.history = casbrowser.navigation.navigate(move state.history, parsed_url),
+        .Back => state.history = casbrowser.navigation.back(move state.history),
+        .Forward => state.history = casbrowser.navigation.forward(move state.history),
+    }
+    state.url = url
+    state.title = if content.title.is_empty() { state.url.clone() } else { content.title }
+    state.body = content.text
+    state.links = content.links
+    state.loading = false
+    state.status = ""
+}
+
+fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) needs { http.Client } {
+    match move message {
+        .OpenLink { href } => {
+            if state.loading { return }
+            let target = try {
+                casbrowser.navigation.resolve_link(state.url, href)?
+            } catch {
+                std.Malformed { .. } => .None,
+            }
+            let Some(target_url) = target else {
+                state.status = state.navigation_failed.clone()
+                return
+            }
+            start_navigation(mut state, move target_url, HistoryMove.New, mut commands)
+        },
+        .Back => {
+            let Some(target_url) = casbrowser.navigation.back_target(state.history) else { return }
+            start_navigation(mut state, move target_url, HistoryMove.Back, mut commands)
+        },
+        .Forward => {
+            let Some(target_url) = casbrowser.navigation.forward_target(state.history) else { return }
+            start_navigation(mut state, move target_url, HistoryMove.Forward, mut commands)
+        },
+        .Load { url, history_move } => finish_navigation(mut state, move url, history_move),
+    }
+}
+
+pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client } fails { std.Malformed } {
+    let history = casbrowser.navigation.navigate(casbrowser.navigation.new(), std.url.parse(page.url)?)
+    ui.app.run(
+        "CasBrowser",
+        1000.0,
+        720.0,
+        State {
+            title: page.title,
+            url: page.url,
+            body: page.body,
+            links: page.links,
+            history,
+            navigation_failed: page.navigation_failed,
+            loading_label: page.loading_label,
+            back_label: page.back_label,
+            forward_label: page.forward_label,
+            status: "",
+            loading: false,
+        },
+        draw,
+        on,
+    )
+}
+
+test "GUI page state preserves shared engine output" {
+    let page = Page {
+        title: "Example",
+        url: "https://example.org/",
+        body: "Visible text",
+        links: Vec.new<casbrowser.html.Link>(),
+        navigation_failed: "Could not load page",
+        loading_label: "Loading…",
+        back_label: "Back",
+        forward_label: "Forward",
+    }
+    assert page.title == "Example"
+    assert page.url == "https://example.org/"
+    assert page.body == "Visible text"
+}
+
+test "GUI navigation displays loading state and ignores repeated activation" {
+    let state = State {
+        title: "Example",
+        url: "https://example.org/",
+        body: "Visible text",
+        links: Vec.new<casbrowser.html.Link>(),
+        history: casbrowser.navigation.navigate(
+            casbrowser.navigation.new(),
+            std.url.parse("https://example.org/")?,
+        ),
+        navigation_failed: "Could not load page",
+        loading_label: "Loading…",
+        back_label: "Back",
+        forward_label: "Forward",
+        status: "",
+        loading: false,
+    }
+    let commands = ui.Cmds.new<Message>()
+    start_navigation(mut state, "https://example.org/next", HistoryMove.New, mut commands)
+    assert state.loading
+    assert state.status == "Loading…"
+    assert commands.len() == 1u64
+    start_navigation(mut state, "https://example.org/again", HistoryMove.New, mut commands)
+    assert commands.len() == 1u64
+}

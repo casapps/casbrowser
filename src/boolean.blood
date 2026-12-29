@@ -1,0 +1,40 @@
+namespace casbrowser.boolean_value
+
+@derive(Copy)
+pub enum Value {
+    Truthy,
+    Falsey,
+    Ask,
+    Unknown,
+}
+
+pub fn parse(raw: str) -> Value {
+    let value = std.text.ascii_lower_str(raw.trim())
+    if value == "ask" { return .Ask }
+    for word in [
+        "1", "y", "t", "yes", "true", "on", "ok", "okay", "enable", "enabled",
+        "yep", "yup", "yeah", "ja", "aye", "si", "oui", "da", "hai", "affirmative",
+        "accept", "allow", "grant", "agree", "approve", "confirm", "permit", "include",
+        "active", "sure", "totally", "always",
+    ] {
+        if value == word { return .Truthy }
+    }
+    for word in [
+        "0", "n", "f", "no", "false", "off", "disable", "disabled", "nope", "nah", "nay",
+        "nee", "nix", "nein", "non", "niet", "iie", "lie", "negative", "reject", "block",
+        "revoke", "deny", "disagree", "decline", "cancel", "forbid", "exclude", "inactive",
+        "noway", "never", "none",
+    ] {
+        if value == word { return .Falsey }
+    }
+    if value == "" { return .Unknown }
+    .Unknown
+}
+
+test "boolean words are case-insensitive and whitespace-trimmed" {
+    assert parse(" YES ") is .Truthy
+    assert parse("Nein") is .Falsey
+    assert parse("ask") is .Ask
+    assert parse("perhaps") is .Unknown
+    assert parse("   ") is .Unknown
+}

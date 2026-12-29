@@ -1,0 +1,316 @@
+namespace casbrowser.tui_surface
+
+pub struct Page {
+    title: str,
+    url: str,
+    body: str,
+    links: Vec<casbrowser.html.Link>,
+    license_body: str,
+    license_title: str,
+    quit_hint: str,
+    link_hint: str,
+    bookmark_hint: str,
+    navigation_failed: str,
+    bookmarks_file: str,
+    bookmarks_title: str,
+    bookmarks_empty: str,
+    bookmarks_added: str,
+    bookmarks_already_saved: str,
+    theme: ui.tokens.Theme,
+    palette: str,
+}
+
+pub struct State {
+    title: str,
+    url: str,
+    body: str,
+    links: Vec<casbrowser.html.Link>,
+    license_body: str,
+    license_title: str,
+    quit_hint: str,
+    link_hint: str,
+    navigation_failed: str,
+    bookmark_hint: str = "",
+    bookmarks_file: str = "",
+    bookmarks_title: str = "",
+    bookmarks_empty: str = "",
+    bookmarks_added: str = "",
+    bookmarks_already_saved: str = "",
+    bookmarks: Vec<casbrowser.html.Link> = Vec.new<casbrowser.html.Link>(),
+    selected_link: u64 = 0,
+    history: Vec<str> = Vec.new<str>(),
+    history_cursor: u64 = 0,
+    status: str = "",
+    show_licenses: bool = false,
+    show_bookmarks: bool = false,
+}
+
+@derive(Copy)
+enum Message {
+    Noop,
+}
+
+fn draw(state: State, mut view: tui.View<Message>) {
+    view.col(tui.Box { padding: .all(1) }) { mut v =>
+        if state.show_licenses {
+            v.text(state.license_title, .{ bold: true })
+        } else if state.show_bookmarks {
+            v.text(state.bookmarks_title, .{ bold: true })
+        } else {
+            if !state.title.is_empty() && state.title != state.url {
+                v.text(state.title, .{ bold: true })
+            }
+            v.text(state.url, .{ bold: true })
+        }
+        v.scroll("page", tui.Scroll {}) { mut v =>
+            if state.show_licenses {
+                v.text_untrusted(state.license_body)
+            } else if state.show_bookmarks {
+                if state.bookmarks.is_empty() {
+                    v.text_untrusted(state.bookmarks_empty)
+                } else {
+                    let index = 0u64
+                    for link in state.bookmarks.view_of() {
+                        let marker = if index == state.selected_link { "> " } else { "  " }
+                        v.text_untrusted("${marker}${link.label} — ${link.href}")
+                        index = index + 1
+                    }
+                }
+            } else {
+                v.text_untrusted(state.body)
+                let index = 0u64
+                for link in state.links.view_of() {
+                    let marker = if index == state.selected_link { "> " } else { "  " }
+                    v.text_untrusted("${marker}${link.label} — ${link.href}")
+                    index = index + 1
+                }
+            }
+        }
+        if !state.status.is_empty() { v.text_untrusted(state.status) }
+        if state.show_licenses {
+            v.text(state.quit_hint, .{ dim: true })
+        } else if state.show_bookmarks {
+            v.text(state.bookmark_hint, .{ dim: true })
+        } else {
+            v.text(state.link_hint, .{ dim: true })
+        }
+    }
+}
+
+fn update(_state: State, message: Message) -> tui.Action {
+    match message {
+        .Noop => .None,
+    }
+}
+
+fn load_url(mut state: State, target_url: str, record: bool, history_cursor: Option<u64>) -> tui.Action needs { http.Client } {
+    let response = try {
+        casbrowser.network.fetch_text(target_url)?
+    } catch {
+        http.ClientError.Request { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+        http.ClientError.Response { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+        casbrowser.network.Error.HttpsDowngrade => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+        casbrowser.network.Error.InvalidRedirect => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+        casbrowser.network.Error.TooManyRedirects => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+        casbrowser.network.Error.UnsafeUrl => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+    }
+    let content = try {
+        casbrowser.html.page_content(casbrowser.html.parse(response))?
+    } catch {
+        std.Malformed { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+    }
+    state.url = target_url.clone()
+    state.title = if content.title.is_empty() { target_url.clone() } else { content.title }
+    state.body = content.text
+    state.links = content.links
+    state.show_bookmarks = false
+    state.selected_link = 0
+    state.status = ""
+    if record {
+        state.history.truncate(state.history_cursor + 1)
+        state.history.push(target_url.clone())
+        state.history_cursor = state.history.len() - 1
+    } else {
+        if history_cursor is .Some(cursor) { state.history_cursor = cursor }
+    }
+    .Redraw
+}
+
+fn open_selected_link(mut state: State) -> tui.Action needs { http.Client } {
+    let selected = if state.show_bookmarks {
+        state.bookmarks.get_view(state.selected_link)
+    } else {
+        state.links.get_view(state.selected_link)
+    }
+    let Some(link) = selected else { return .None }
+    let target = try {
+        casbrowser.navigation.resolve_link(state.url, link.href)?
+    } catch {
+        std.Malformed { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+    }
+    let Some(target_url) = target else {
+        state.status = state.navigation_failed.clone()
+        return .Redraw
+    }
+    load_url(mut state, target_url, true, .None)
+}
+
+fn toggle_bookmarks(mut state: State) -> tui.Action needs { std.sys.Fs } {
+    if state.show_bookmarks {
+        state.show_bookmarks = false
+        state.selected_link = 0
+        state.status = ""
+        return .Redraw
+    }
+    let urls = try {
+        casbrowser.bookmarks.load(state.bookmarks_file)?
+    } catch {
+        std.sys.IoError { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+        std.Malformed { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+    }
+    let entries = Vec.new<casbrowser.html.Link>()
+    for url in urls.view_of() {
+        entries.push(casbrowser.html.Link { label: url.clone(), href: url.clone() })
+    }
+    state.bookmarks = entries
+    state.show_bookmarks = true
+    state.selected_link = 0
+    state.status = ""
+    .Redraw
+}
+
+fn save_bookmark(mut state: State) -> tui.Action needs { std.sys.Fs } {
+    if state.url.is_empty() || state.show_bookmarks { return .None }
+    let added = try {
+        casbrowser.bookmarks.add(state.bookmarks_file, state.url)?
+    } catch {
+        std.sys.IoError { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+        std.Malformed { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+    }
+    if added {
+        state.bookmarks.push(casbrowser.html.Link { label: state.url.clone(), href: state.url.clone() })
+        state.status = state.bookmarks_added.clone()
+    } else {
+        state.status = state.bookmarks_already_saved.clone()
+    }
+    .Redraw
+}
+
+fn move_history(mut state: State, backward: bool) -> tui.Action needs { http.Client } {
+    let target_cursor = state.history_cursor
+    if backward {
+        if state.history_cursor == 0 { return .None }
+        target_cursor = state.history_cursor - 1
+    } else {
+        if state.history_cursor + 1 >= state.history.len() { return .None }
+        target_cursor = state.history_cursor + 1
+    }
+    let target = state.history.get_cloned(target_cursor).unwrap_or(state.url.clone())
+    load_url(mut state, target, false, .Some(target_cursor))
+}
+
+fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action needs { http.Client, std.sys.Fs } {
+    if tui.matches_chord(tui.chord('q', 0), event) { return .Quit }
+    if tui.matches_chord(tui.chord('l', 0), event) {
+        state.show_licenses = !state.show_licenses
+        return .Redraw
+    }
+    let link_count = if state.show_bookmarks { state.bookmarks.len() } else { state.links.len() }
+    if !state.show_licenses && link_count > 0 && tui.matches_chord(tui.chord('n', 0), event) {
+        state.selected_link = (state.selected_link + 1) % link_count
+        state.status = ""
+        return .Redraw
+    }
+    if !state.show_licenses && tui.matches_chord(tui.chord('g', 0), event) { return toggle_bookmarks(mut state) }
+    if !state.show_licenses && tui.matches_chord(tui.chord('m', 0), event) { return save_bookmark(mut state) }
+    if !state.show_licenses && tui.matches_chord(tui.chord('b', 0), event) {
+        return move_history(mut state, true)
+    }
+    if !state.show_licenses && tui.matches_chord(tui.chord('f', 0), event) {
+        return move_history(mut state, false)
+    }
+    if !state.show_licenses && tui.matches_chord(tui.chord('o', 0), event) {
+        return open_selected_link(mut state)
+    }
+    .None
+}
+
+pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        let config = tui.RunConfig { title: "CasBrowser" }
+        let runtime = tui.Runtime.new<Message>(80, 24, page.theme, terminal.caps_from_env(), config)
+        let selected_theme = casbrowser.palette.apply(tui.Runtime.theme(runtime), page.palette)
+        tui.Runtime.set_theme(mut runtime, selected_theme)
+        let wake = terminal.WakeChannel.open()
+        defer terminal.WakeChannel.close(move wake)
+        let inbox = std.sync.Channel.new<Message>(16)
+        defer std.sync.Channel.release(inbox)
+        let state = State {
+            title: page.title.clone(),
+            url: page.url.clone(),
+            body: page.body.clone(),
+            links: page.links,
+            license_body: page.license_body.clone(),
+            license_title: page.license_title.clone(),
+            quit_hint: page.quit_hint.clone(),
+            link_hint: page.link_hint.clone(),
+            navigation_failed: page.navigation_failed.clone(),
+            bookmark_hint: page.bookmark_hint.clone(),
+            bookmarks_file: page.bookmarks_file.clone(),
+            bookmarks_title: page.bookmarks_title.clone(),
+            bookmarks_empty: page.bookmarks_empty.clone(),
+            bookmarks_added: page.bookmarks_added.clone(),
+            bookmarks_already_saved: page.bookmarks_already_saved.clone(),
+            history: {
+                let entries = Vec.new<str>()
+                entries.push(page.url.clone())
+                entries
+            },
+        }
+        let status = tui.run(
+            mut runtime,
+            mut state,
+            config,
+            wake,
+            inbox,
+            { mut s, mut v => draw(s, mut v) },
+            { mut s, move msg => update(s, msg) },
+            { mut s, event, bytes => on_event(mut s, event, bytes) },
+        )
+        if status == 0 { 0 } else { 1 }
+}

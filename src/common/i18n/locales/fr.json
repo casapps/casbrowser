@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "language": "fr",
+    "name": "French",
+    "native_name": "Français",
+    "direction": "ltr",
+    "version": "1.0.0"
+  },
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "loading": "Chargement…"
+  },
+  "errors": {
+    "invalid_url": "URL invalide",
+    "license_unavailable": "Impossible de lire le document des licences",
+    "locale_unavailable": "Langue indisponible",
+    "navigation_failed": "Impossible de charger la page"
+  },
+  "browser": {
+    "open_url": "Ouvrir une URL HTTP(S) ou une recherche",
+    "usage": "Utilisation : casbrowser [--version|-v] [--ui gui|tui|cli] <URL-ou-recherche> | [--ui tui|cli] [--licenses|--bookmarks|--bookmark URL|--remove-bookmark URL|--set-search-provider ID|--set-search-template ID URL]",
+    "version_label": "Version :",
+    "commit_label": "Identifiant du commit :",
+    "build_date_label": "Date de compilation :"
+  },
+  "gui": {
+    "back": "Précédent",
+    "forward": "Suivant"
+  },
+  "format": {
+    "date": "%d %B %Y",
+    "time": "%H:%M:%S",
+    "datetime": "%d %B %Y à %H:%M:%S %Z"
+  },
+  "calendar": {
+    "months": [
+      "janvier",
+      "février",
+      "mars",
+      "avril",
+      "mai",
+      "juin",
+      "juillet",
+      "août",
+      "septembre",
+      "octobre",
+      "novembre",
+      "décembre"
+    ],
+    "digits": "0123456789",
+    "day_periods": {
+      "am": "AM",
+      "pm": "PM"
+    }
+  },
+  "plurals": {
+    "items": {
+      "one": "{count} élément",
+      "other": "{count} éléments",
+      "many": "{count} éléments"
+    }
+  },
+  "tui": {
+    "licenses_title": "Licences de logiciels libres",
+    "link_hint": "n suiv.; o ouvrir; b/f hist.; m sauver; g signets; l lic.; q quitter",
+    "bookmark_hint": "n suiv.; o ouvrir; g page; l lic.; q quitter",
+    "quit_hint": "Appuyez sur l pour les licences ; q pour fermer CasBrowser"
+  },
+  "search": {
+    "choose_provider": "Choisissez un moteur : 1 DuckDuckGo, 2 SearXNG, 3 Scourli, 4 personnalisé, 5 Google Search (facultatif) :",
+    "searxng_endpoint": "Saisissez l’URL de base de l’instance SearXNG :",
+    "template_endpoint": "Saisissez une URL de recherche HTTP(S) complète avec un seul jeton {query} :",
+    "saved": "Moteur de recherche enregistré.",
+    "invalid": "Choix ou URL de recherche invalide. Réessayez.",
+    "input_required": "La configuration du moteur nécessite une saisie interactive. Lancez CasBrowser dans un terminal."
+  },
+  "bookmarks": {
+    "title": "Signets",
+    "added": "Signet enregistré.",
+    "removed": "Signet supprimé.",
+    "already_saved": "Ce signet existe déjà.",
+    "empty": "Aucun signet enregistré.",
+    "not_found": "Signet introuvable.",
+    "invalid": "L’URL du signet doit utiliser HTTP ou HTTPS."
+  }
+}

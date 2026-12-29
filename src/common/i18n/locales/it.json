@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "language": "it",
+    "name": "Italian",
+    "native_name": "Italiano",
+    "direction": "ltr",
+    "version": "1.0.0"
+  },
+  "common": {
+    "save": "Salva",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "loading": "Caricamento…"
+  },
+  "errors": {
+    "invalid_url": "URL non valida",
+    "license_unavailable": "Impossibile leggere il documento delle licenze",
+    "locale_unavailable": "Lingua non disponibile",
+    "navigation_failed": "Impossibile caricare la pagina"
+  },
+  "browser": {
+    "open_url": "Apri un URL HTTP(S) o una ricerca",
+    "usage": "Uso: casbrowser [--version|-v] [--ui gui|tui|cli] <URL-o-ricerca> | [--ui tui|cli] [--licenses|--bookmarks|--bookmark URL|--remove-bookmark URL|--set-search-provider ID|--set-search-template ID URL]",
+    "version_label": "Versione:",
+    "commit_label": "Identificativo del commit:",
+    "build_date_label": "Data di compilazione:"
+  },
+  "gui": {
+    "back": "Indietro",
+    "forward": "Avanti"
+  },
+  "format": {
+    "date": "%d %B %Y",
+    "time": "%H:%M:%S",
+    "datetime": "%d %B %Y alle %H:%M:%S %Z"
+  },
+  "calendar": {
+    "months": [
+      "gennaio",
+      "febbraio",
+      "marzo",
+      "aprile",
+      "maggio",
+      "giugno",
+      "luglio",
+      "agosto",
+      "settembre",
+      "ottobre",
+      "novembre",
+      "dicembre"
+    ],
+    "digits": "0123456789",
+    "day_periods": {
+      "am": "AM",
+      "pm": "PM"
+    }
+  },
+  "plurals": {
+    "items": {
+      "one": "{count} elemento",
+      "many": "{count} elementi",
+      "other": "{count} elementi"
+    }
+  },
+  "tui": {
+    "licenses_title": "Licenze del software libero",
+    "link_hint": "n succ.; o apri; b/f cron.; m salva; g segnal.; l lic.; q esci",
+    "bookmark_hint": "n succ.; o apri; g pagina; l lic.; q esci",
+    "quit_hint": "Premi l per le licenze; q per chiudere CasBrowser"
+  },
+  "search": {
+    "choose_provider": "Scegli un motore di ricerca: 1 DuckDuckGo, 2 SearXNG, 3 Scourli, 4 personalizzato, 5 Google Search (opzionale):",
+    "searxng_endpoint": "Inserisci l’URL di base dell’istanza SearXNG:",
+    "template_endpoint": "Inserisci un URL di ricerca HTTP(S) completo con un solo token {query}:",
+    "saved": "Motore di ricerca salvato.",
+    "invalid": "Scelta o URL di ricerca non valido. Riprova.",
+    "input_required": "La configurazione della ricerca richiede input interattivo. Avvia CasBrowser in un terminale."
+  },
+  "bookmarks": {
+    "title": "Segnalibri",
+    "added": "Segnalibro salvato.",
+    "removed": "Segnalibro rimosso.",
+    "already_saved": "Il segnalibro esiste già.",
+    "empty": "Nessun segnalibro salvato.",
+    "not_found": "Segnalibro non trovato.",
+    "invalid": "L’URL del segnalibro deve usare HTTP o HTTPS."
+  }
+}

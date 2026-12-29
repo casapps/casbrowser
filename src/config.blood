@@ -1,0 +1,124 @@
+namespace casbrowser.config
+
+@derive(Copy, std.Eq)
+pub enum ThemeMode {
+    Dark,
+    Light,
+    Auto,
+}
+
+pub fn parse_theme(raw: str) -> Option<ThemeMode> {
+    let value = std.text.ascii_lower_str(raw.trim())
+    if value == "dark" { return .Some(.Dark) }
+    if value == "light" { return .Some(.Light) }
+    if value == "auto" { return .Some(.Auto) }
+    .None
+}
+
+pub fn configured_output_color(config_data: str) -> Option<bool> {
+    try {
+        .Some(std.json.Cursor.new(std.bytes.of_str(config_data)).field("output")?.field("color")?.as_bool()?)
+    } catch {
+        std.json.Bad { .. } => .None,
+    }
+}
+
+pub fn resolve_theme(config_data: str, environment_value: str) -> ThemeMode {
+    let configured: ThemeMode = if config_data.trim() == "" {
+        ThemeMode.Dark
+    } else {
+        let raw: Option<str> = try {
+            .Some(std.json.Cursor.new(std.bytes.of_str(config_data)).field("theme")?.as_str()?)
+        } catch {
+            std.json.Bad { .. } => .None,
+        }
+        match raw {
+            .Some(value) => parse_theme(value).unwrap_or(ThemeMode.Dark),
+            .None => ThemeMode.Dark,
+        }
+    }
+    if environment_value.trim() == "" {
+        configured
+    } else {
+        parse_theme(environment_value).unwrap_or(configured)
+    }
+}
+
+pub fn ui_theme() -> ui.tokens.Theme needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let config_data = match casbrowser.paths.current() {
+        .Some(app_paths) => {
+            if std.sys.Fs.exists(app_paths.config_file)? {
+                std.sys.Fs.read_text(app_paths.config_file)?
+            } else {
+                ""
+            }
+        },
+        .None => "",
+    }
+    let mode = resolve_theme(config_data, casbrowser.runtime_mode.environment("CASBROWSER_THEME"))
+    match mode {
+        ThemeMode.Light => ui.tokens.Theme.Light,
+        ThemeMode.Dark | ThemeMode.Auto => ui.tokens.Theme.Dark,
+    }
+}
+
+pub fn ui_palette_name(config_data: str, palette_environment: str, theme_environment: str) -> str {
+    let mode = resolve_theme(config_data, theme_environment)
+    let configured: Option<str> = try {
+        .Some(std.json.Cursor.new(std.bytes.of_str(config_data)).field("palette")?.as_str()?.clone())
+    } catch {
+        std.json.Bad { .. } => .None,
+    }
+    let selected = if palette_environment.trim().is_empty() {
+        configured.unwrap_or("")
+    } else {
+        palette_environment.trim()
+    }
+    if casbrowser.palette.valid(selected) { return std.text.ascii_lower_str(selected) }
+    match mode {
+        ThemeMode.Light => "snow",
+        ThemeMode.Dark | ThemeMode.Auto => "onyx",
+    }
+}
+
+pub fn ui_palette() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let config_data = match casbrowser.paths.current() {
+        .Some(app_paths) => {
+            if std.sys.Fs.exists(app_paths.config_file)? {
+                std.sys.Fs.read_text(app_paths.config_file)?
+            } else {
+                ""
+            }
+        },
+        .None => "",
+    }
+    ui_palette_name(
+        config_data,
+        casbrowser.runtime_mode.environment("CASBROWSER_PALETTE"),
+        casbrowser.runtime_mode.environment("CASBROWSER_THEME"),
+    )
+}
+
+test "theme layers user environment over config and dark defaults" {
+    assert resolve_theme("", "") == ThemeMode.Dark
+    assert resolve_theme("{\"theme\":\"light\"}", "") == ThemeMode.Light
+    assert resolve_theme("{\"theme\":\"light\"}", " dark ") == ThemeMode.Dark
+    assert resolve_theme("{\"theme\":\"auto\"}", "") == ThemeMode.Auto
+}
+
+test "output color reads only a configured JSON boolean" {
+    assert configured_output_color("{\"output\":{\"color\":true}}") == .Some(true)
+    assert configured_output_color("{\"output\":{\"color\":false}}") == .Some(false)
+    assert configured_output_color("{\"output\":{\"color\":\"yes\"}}") is .None
+    assert configured_output_color("{}") is .None
+}
+
+test "named palette selection uses environment, config, then theme defaults" {
+    assert ui_palette_name("", "", "") == "onyx"
+    assert ui_palette_name("{\"theme\":\"light\"}", "", "") == "snow"
+    assert ui_palette_name("{\"palette\":\"ocean\"}", "", "") == "ocean"
+    assert ui_palette_name("{\"palette\":\"ocean\"}", "rose", "") == "rose"
+    assert ui_palette_name("{}", "unknown", "") == "onyx"
+    assert ui_palette_name("", "", "light") == "snow"
+    assert ui_palette_name("{\"theme\":\"dark\"}", "", "light") == "snow"
+}

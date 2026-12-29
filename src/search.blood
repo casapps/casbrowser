@@ -1,0 +1,217 @@
+namespace casbrowser.search
+
+pub struct Settings {
+    pub provider: str,
+    pub template: str,
+}
+
+pub fn preset(provider: str) -> Option<Settings> {
+    let id = std.text.ascii_lower_str(provider.trim())
+    if id == "duckduckgo" {
+        return .Some(Settings { provider: "duckduckgo", template: "https://duckduckgo.com/?q={query}" })
+    }
+    if id == "google" {
+        return .Some(Settings { provider: "google", template: "https://www.google.com/search?q={query}" })
+    }
+    .None
+}
+
+pub fn candidate(provider: str, template: str) -> Option<Settings> {
+    let id = std.text.ascii_lower_str(provider.trim())
+    let value = template.trim()
+    if value.is_empty() { return preset(id) }
+    if id != "searxng" && id != "scourli" && id != "custom" { return .None }
+    .Some(Settings { provider: id, template: value })
+}
+
+pub fn update(path: str, provider: str, template: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let Some(settings) = candidate(provider, template) else { return false }
+    if build_url(settings, "validation")?.is_none() { return false }
+    save(path, settings)?
+    true
+}
+
+pub fn selection(choice: str, endpoint: str) -> Option<Settings> {
+    let selected = choice.trim()
+    if selected == "1" { return preset("duckduckgo") }
+    if selected == "5" { return preset("google") }
+    if selected == "2" {
+        let base = endpoint.trim()
+        if base.is_empty() { return .None }
+        let normalized = if base.ends_with("/") { base[0..base.len() - 1].clone() } else { base.clone() }
+        return .Some(Settings { provider: "searxng", template: "${normalized}/search?q={query}" })
+    }
+    if selected == "3" || selected == "4" {
+        let provider = if selected == "3" { "scourli" } else { "custom" }
+        return .Some(Settings { provider, template: endpoint.trim() })
+    }
+    .None
+}
+
+fn encode_query(query: str) -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    let hex = "0123456789ABCDEF"
+    let index = 0u64
+    while index < query.len() {
+        let byte = query.byte(index)
+        let unreserved = (byte >= 65u8 && byte <= 90u8) || (byte >= 97u8 && byte <= 122u8) ||
+            (byte >= 48u8 && byte <= 57u8) || byte == 45u8 || byte == 46u8 || byte == 95u8 || byte == 126u8
+        if unreserved {
+            output.push_byte(byte)
+        } else if byte == 32u8 {
+            output.push_byte(43u8)
+        } else {
+            output.push_byte(37u8)
+            output.push_byte(hex.byte((byte / 16u8).to_u64()))
+            output.push_byte(hex.byte((byte % 16u8).to_u64()))
+        }
+        index = index + 1
+    }
+    std.text.from_utf8(std.bytes.Bytes.into_vec(move output))?
+}
+
+pub fn build_url(settings: Settings, query: str) -> Option<str> fails { std.Malformed } {
+    if settings.template.split("{query}").len() != 2 { return .None }
+    let encoded = encode_query(query)?
+    let target = settings.template.replace("{query}", encoded)
+    if !casbrowser.origin.safe_http_url(target) { return .None }
+    let parsed = try {
+        std.url.parse(target)?.href()
+    } catch {
+        std.Malformed { .. } => return .None,
+    }
+    .Some(parsed)
+}
+
+pub fn load(path: str) -> Option<Settings> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    if !std.sys.Fs.exists(path)? { return .None }
+    let data = std.sys.Fs.read_text(path)?
+    let root = std.json.Cursor.new(std.bytes.of_str(data))
+    let provider = root.field("provider")?.as_str()?.clone()
+    let template = root.field("template")?.as_str()?.clone()
+    let settings = Settings { provider, template }
+    if settings.provider != "duckduckgo" && settings.provider != "searxng" && settings.provider != "scourli" && settings.provider != "custom" && settings.provider != "google" { return .None }
+    if build_url(settings, "validation")?.is_none() { return .None }
+    .Some(settings)
+}
+
+priv fn escape_json(value: str) -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    let hex = "0123456789ABCDEF"
+    output.push_byte(34u8)
+    let index = 0u64
+    while index < value.len() {
+        let byte = value.byte(index)
+        if byte == 34u8 || byte == 92u8 {
+            output.push_byte(92u8)
+            output.push_byte(byte)
+        } else if byte == 10u8 {
+            output.push_str("\\n")
+        } else if byte == 13u8 {
+            output.push_str("\\r")
+        } else if byte == 9u8 {
+            output.push_str("\\t")
+        } else if byte < 32u8 {
+            output.push_str("\\u00")
+            output.push_byte(hex.byte((byte / 16u8).to_u64()))
+            output.push_byte(hex.byte((byte % 16u8).to_u64()))
+        } else {
+            output.push_byte(byte)
+        }
+        index = index + 1
+    }
+    output.push_byte(34u8)
+    std.text.from_utf8(std.bytes.Bytes.into_vec(move output))?
+}
+
+pub fn save(path: str, settings: Settings) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if settings.provider != "duckduckgo" && settings.provider != "searxng" && settings.provider != "scourli" && settings.provider != "custom" && settings.provider != "google" { return }
+    if build_url(settings, "validation")?.is_none() { return }
+    let parent = std.path.parent(path) ?? ""
+    if !parent.is_empty() { std.sys.Fs.make_dir_all(parent)? }
+    let data = "{\"provider\":${escape_json(settings.provider)?},\"template\":${escape_json(settings.template)?}}\n"
+    std.sys.write_text(path, data)?
+}
+
+fn ask(prompt: str) -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Stdio.write_out(std.bytes.of_str("${prompt}\n"))?
+    let input = std.bytes.Bytes.new()
+    let count = std.sys.Stdio.read_in(mut input)?
+    if count == 0 { return .None }
+    .Some(input.to_str()?.trim())
+}
+
+pub fn configure(path: str, catalog: str) -> Option<Settings> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let existing = load(path)?
+    if existing.is_some() { return existing }
+    loop {
+        let choice = ask(casbrowser.localization.search_choose_provider(catalog)?)?
+        let Some(choice_value) = choice else { return .None }
+        let endpoint = if choice_value.trim() == "2" {
+            let value = ask(casbrowser.localization.search_searxng_endpoint(catalog)?)?
+            let Some(value) = value else { return .None }
+            value
+        } else if choice_value.trim() == "3" || choice_value.trim() == "4" {
+            let value = ask(casbrowser.localization.search_template_endpoint(catalog)?)?
+            let Some(value) = value else { return .None }
+            value
+        } else {
+            ""
+        }
+        let settings = selection(choice_value, endpoint)
+        let Some(selected) = settings else {
+            std.sys.Stdio.write_out(std.bytes.of_str(casbrowser.localization.search_invalid(catalog)?))?
+            std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+            continue
+        }
+        if build_url(selected, "validation")?.is_none() {
+            std.sys.Stdio.write_out(std.bytes.of_str(casbrowser.localization.search_invalid(catalog)?))?
+            std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+            continue
+        }
+        save(path, selected)?
+        std.sys.Stdio.write_out(std.bytes.of_str(casbrowser.localization.search_saved(catalog)?))?
+        std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
+        return .Some(selected)
+    }
+}
+
+test "search queries are encoded as UTF-8 form components" {
+    let settings = preset("duckduckgo") ?? Settings { provider: "", template: "" }
+    assert build_url(settings, "cats & dogs")?.unwrap_or("") == "https://duckduckgo.com/?q=cats+%26+dogs"
+    assert build_url(settings, "café")?.unwrap_or("") == "https://duckduckgo.com/?q=caf%C3%A9"
+}
+
+test "custom search templates require one safe HTTP query placeholder" {
+    let valid = Settings { provider: "custom", template: "https://search.example/query?term={query}" }
+    assert build_url(valid, "two words")?.unwrap_or("") == "https://search.example/query?term=two+words"
+    assert build_url(Settings { provider: "custom", template: "file:///tmp/{query}" }, "x")?.is_none()
+    assert build_url(Settings { provider: "custom", template: "https://search.example/?q={query}&again={query}" }, "x")?.is_none()
+    assert build_url(Settings { provider: "custom", template: "https://user:password@search.example/?q={query}" }, "x")?.is_none()
+}
+
+test "search setup choices produce provider-specific templates" {
+    let selected = selection("2", "https://search.example/") ?? Settings { provider: "", template: "" }
+    assert selected.provider == "searxng"
+    assert selected.template == "https://search.example/search?q={query}"
+    let scourli = selection("3", "https://scourli.example/?q={query}") ?? Settings { provider: "", template: "" }
+    let custom = selection("4", "https://search.example/?q={query}") ?? Settings { provider: "", template: "" }
+    assert scourli.provider == "scourli"
+    assert custom.provider == "custom"
+}
+
+test "search settings accept only supported providers and safe templates" {
+    let duckduckgo = candidate(" DuckDuckGo ", "") ?? Settings { provider: "", template: "" }
+    let searxng = candidate("searxng", "https://search.example/search?q={query}") ?? Settings { provider: "", template: "" }
+    assert duckduckgo.provider == "duckduckgo"
+    assert searxng.provider == "searxng"
+    let invalid = candidate("custom", "file:///tmp/{query}") ?? Settings { provider: "", template: "" }
+    assert build_url(invalid, "x")?.is_none()
+}
+
+test "search settings JSON escaping preserves endpoint data" {
+    let value = "https://search.example/?q=\"{query}\"&path=\\local"
+    let encoded = escape_json(value)?
+    let decoded = std.json.Cursor.new(std.bytes.of_str("{\"value\":${encoded}}"))
+    assert decoded.field("value")?.as_str()? == value
+}

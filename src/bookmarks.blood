@@ -1,0 +1,83 @@
+namespace casbrowser.bookmarks
+
+fn normalize_url(value: str) -> Option<str> {
+    let input = value.trim()
+    if !casbrowser.origin.safe_http_url(input) { return .None }
+    let normalized = try {
+        std.url.parse(input)?.href()
+    } catch {
+        std.Malformed { .. } => return .None,
+    }
+    .Some(normalized)
+}
+
+priv fn parse(data: str) -> Vec<str> {
+    let items = Vec.new<str>()
+    for line in data.lines() {
+        let Some(url) = normalize_url(line) else { continue }
+        if !items.contains(url) { items.push(url) }
+    }
+    items
+}
+
+priv fn serialize(items: [str]) -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    for item in items {
+        let Some(url) = normalize_url(item) else { continue }
+        output.push_str(url)
+        output.push_byte(10u8)
+    }
+    output.to_str()?
+}
+
+pub fn load(path: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if !std.sys.Fs.exists(path)? { return Vec.new<str>() }
+    parse(std.sys.Fs.read_text(path)?)
+}
+
+pub fn add(path: str, value: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let Some(url) = normalize_url(value) else { return false }
+    let items = load(path)?
+    if items.contains(url) { return false }
+    items.push(url)
+    write(path, items.view_of())?
+    true
+}
+
+pub fn remove(path: str, value: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let Some(url) = normalize_url(value) else { return false }
+    let items = load(path)?
+    if !items.contains(url) { return false }
+    let remaining = Vec.new<str>()
+    for item in items.view_of() {
+        if item != url { remaining.push(item.clone()) }
+    }
+    write(path, remaining.view_of())?
+    true
+}
+
+fn write(path: str, items: [str]) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let parent = std.path.parent(path) ?? ""
+    if !parent.is_empty() { std.sys.Fs.make_dir_all(parent)? }
+    std.sys.write_text(path, serialize(items)?)?
+}
+
+pub fn valid_url(value: str) -> bool {
+    normalize_url(value).is_some()
+}
+
+test "bookmark lists normalize, validate, and deduplicate HTTP URLs" {
+    let items = parse("https://example.org\nfile:///tmp/private\nhttps://example.org/\nhttps://other.example/path\n")
+    assert items.len() == 2
+    assert items.get_cloned(0).unwrap_or("") == "https://example.org/"
+    assert !valid_url("javascript:alert(1)")
+    assert !valid_url("https://user:password@example.org/")
+    assert valid_url("http://example.org")
+}
+
+test "bookmark serialization only persists validated URLs" {
+    let items = Vec.new<str>()
+    items.push("https://example.org")
+    items.push("file:///tmp/private")
+    assert serialize(items.view_of())? == "https://example.org/\n"
+}

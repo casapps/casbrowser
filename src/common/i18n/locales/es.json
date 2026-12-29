@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "language": "es",
+    "name": "Spanish",
+    "native_name": "Español",
+    "direction": "ltr",
+    "version": "1.0.0"
+  },
+  "common": {
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "loading": "Cargando…"
+  },
+  "errors": {
+    "invalid_url": "URL no válida",
+    "license_unavailable": "No se pudo leer el documento de licencias",
+    "locale_unavailable": "Idioma no disponible",
+    "navigation_failed": "No se pudo cargar la página"
+  },
+  "browser": {
+    "open_url": "Abrir una URL HTTP(S) o una búsqueda",
+    "usage": "Uso: casbrowser [--version|-v] [--ui gui|tui|cli] <URL-o-búsqueda> | [--ui tui|cli] [--licenses|--bookmarks|--bookmark URL|--remove-bookmark URL|--set-search-provider ID|--set-search-template ID URL]",
+    "version_label": "Versión:",
+    "commit_label": "Identificador de commit:",
+    "build_date_label": "Fecha de compilación:"
+  },
+  "gui": {
+    "back": "Atrás",
+    "forward": "Adelante"
+  },
+  "format": {
+    "date": "%d de %B de %Y",
+    "time": "%H:%M:%S",
+    "datetime": "%d de %B de %Y a las %H:%M:%S %Z"
+  },
+  "calendar": {
+    "months": [
+      "enero",
+      "febrero",
+      "marzo",
+      "abril",
+      "mayo",
+      "junio",
+      "julio",
+      "agosto",
+      "septiembre",
+      "octubre",
+      "noviembre",
+      "diciembre"
+    ],
+    "digits": "0123456789",
+    "day_periods": {
+      "am": "a. m.",
+      "pm": "p. m."
+    }
+  },
+  "plurals": {
+    "items": {
+      "one": "{count} elemento",
+      "other": "{count} elementos",
+      "many": "{count} elementos"
+    }
+  },
+  "tui": {
+    "licenses_title": "Licencias de código abierto",
+    "link_hint": "n sig.; o abrir; b/f hist.; m guardar; g marc.; l lic.; q salir",
+    "bookmark_hint": "n sig.; o abrir; g página; l lic.; q salir",
+    "quit_hint": "Pulsa l para ver las licencias; q para cerrar CasBrowser"
+  },
+  "search": {
+    "choose_provider": "Elige un buscador: 1 DuckDuckGo, 2 SearXNG, 3 Scourli, 4 personalizado, 5 Google Search (opcional):",
+    "searxng_endpoint": "Introduce la URL base de la instancia SearXNG:",
+    "template_endpoint": "Introduce una URL de búsqueda HTTP(S) completa con un único token {query}:",
+    "saved": "Buscador guardado.",
+    "invalid": "La opción o URL de búsqueda no es válida. Inténtalo de nuevo.",
+    "input_required": "La configuración del buscador necesita entrada interactiva. Inicia CasBrowser en un terminal."
+  },
+  "bookmarks": {
+    "title": "Marcadores",
+    "added": "Marcador guardado.",
+    "removed": "Marcador eliminado.",
+    "already_saved": "El marcador ya existe.",
+    "empty": "No hay marcadores guardados.",
+    "not_found": "No se encontró el marcador.",
+    "invalid": "La URL del marcador debe usar HTTP o HTTPS."
+  }
+}

@@ -1,0 +1,74 @@
+namespace casbrowser.localization
+
+test "valid locale catalogs contain metadata and date formats" {
+    let catalog = "{\"meta\":{\"language\":\"en\",\"name\":\"English\",\"native_name\":\"English\",\"direction\":\"ltr\",\"version\":\"1.0.0\"},\"common\":{\"save\":\"Save\",\"cancel\":\"Cancel\",\"close\":\"Close\",\"loading\":\"Loading\"},\"errors\":{\"invalid_url\":\"Invalid URL\",\"navigation_failed\":\"Could not load\",\"license_unavailable\":\"License unavailable\",\"locale_unavailable\":\"Locale unavailable\"},\"browser\":{\"open_url\":\"Open a URL or query\",\"version_label\":\"Version:\",\"commit_label\":\"Commit ID:\",\"build_date_label\":\"Build date:\",\"usage\":\"Usage: casbrowser <url-or-query>\"},\"gui\":{\"back\":\"Back\",\"forward\":\"Forward\"},\"tui\":{\"licenses_title\":\"Open Source Licenses\",\"link_hint\":\"n: next link; o: open selected link; l: licenses; q: quit\",\"bookmark_hint\":\"n next; o open; g page; l licenses; q quit\",\"quit_hint\":\"Press l for licenses; q to close CasBrowser\"},\"search\":{\"choose_provider\":\"Choose provider\",\"searxng_endpoint\":\"SearXNG endpoint\",\"template_endpoint\":\"URL with {query}\",\"saved\":\"Saved\",\"invalid\":\"Invalid\",\"input_required\":\"Input required\"},\"bookmarks\":{\"title\":\"Bookmarks\",\"added\":\"Saved\",\"removed\":\"Removed\",\"already_saved\":\"Already saved\",\"empty\":\"Empty\",\"not_found\":\"Not found\",\"invalid\":\"Invalid URL\"},\"format\":{\"date\":\"%B %d, %Y\",\"time\":\"%H:%M:%S\",\"datetime\":\"%B %d, %Y at %H:%M:%S %Z\"},\"calendar\":{\"months\":[\"January\",\"February\",\"March\",\"April\",\"May\",\"June\",\"July\",\"August\",\"September\",\"October\",\"November\",\"December\"],\"digits\":\"0123456789\",\"day_periods\":{\"am\":\"AM\",\"pm\":\"PM\"}},\"plurals\":{\"items\":{\"one\":\"{count} item\",\"other\":\"{count} items\"}}}"
+    assert validate_catalog(catalog)?
+    let empty_plural = catalog.replace("{count} item", "")
+    assert !validate_catalog(empty_plural)?
+}
+
+test "catalog validation rejects unsupported text direction" {
+    let catalog = "{\"meta\":{\"language\":\"en\",\"name\":\"English\",\"native_name\":\"English\",\"direction\":\"sideways\",\"version\":\"1.0.0\"},\"format\":{\"date\":\"%B %d, %Y\",\"time\":\"%H:%M:%S\",\"datetime\":\"%B %d, %Y at %H:%M:%S %Z\"}}"
+    assert !validate_catalog(catalog)?
+}
+
+test "invalid URL message is read from the selected locale catalog" {
+    let catalog = "{\"errors\":{\"invalid_url\":\"URL non valida\"}}"
+    assert invalid_url_message(catalog)? == "URL non valida"
+}
+
+test "navigation failure message is read from the selected locale catalog" {
+    let catalog = "{\"errors\":{\"navigation_failed\":\"Impossible de charger la page\"}}"
+    assert navigation_failed_message(catalog)? == "Impossible de charger la page"
+}
+
+test "GUI history labels are read from the selected locale catalog" {
+    let catalog = "{\"gui\":{\"back\":\"Précédent\",\"forward\":\"Suivant\"}}"
+    assert gui_back_label(catalog)? == "Précédent"
+    assert gui_forward_label(catalog)? == "Suivant"
+}
+
+test "license failure message is read from the selected locale catalog" {
+    let catalog = "{\"errors\":{\"license_unavailable\":\"Licences indisponibles\"}}"
+    assert license_unavailable_message(catalog)? == "Licences indisponibles"
+}
+
+test "localized version label is read from the selected locale catalog" {
+    let catalog = "{\"browser\":{\"version_label\":\"Versione:\"}}"
+    assert version_label(catalog)? == "Versione:"
+}
+
+test "localized command usage and TUI text are read from the catalog" {
+    let catalog = "{\"browser\":{\"usage\":\"Uso: casbrowser <url>\"}}"
+    assert usage_message(catalog)? == "Uso: casbrowser <url>"
+    let tui_catalog = "{\"tui\":{\"quit_hint\":\"Appuyez sur l pour les licences ; q pour fermer CasBrowser\"}}"
+    assert tui_quit_hint(tui_catalog)? == "Appuyez sur l pour les licences ; q pour fermer CasBrowser"
+}
+
+test "localized license title is read from the catalog" {
+    let catalog = "{\"tui\":{\"licenses_title\":\"Licences de logiciels libres\"}}"
+    assert tui_licenses_title(catalog)? == "Licences de logiciels libres"
+}
+
+test "localized link navigation hint is read from the catalog" {
+    let catalog = "{\"tui\":{\"link_hint\":\"n suiv.; o ouvrir; b/f hist.; m sauver; g signets; l lic.; q quitter\"}}"
+    assert tui_link_hint(catalog)? == "n suiv.; o ouvrir; b/f hist.; m sauver; g signets; l lic.; q quitter"
+    let bookmark_catalog = "{\"tui\":{\"bookmark_hint\":\"n suivant; o ouvrir; g page\"}}"
+    assert tui_bookmark_hint(bookmark_catalog)? == "n suivant; o ouvrir; g page"
+}
+
+test "localized search setup prompts are read from the catalog" {
+    let catalog = "{\"search\":{\"choose_provider\":\"Choisissez un moteur\",\"searxng_endpoint\":\"Instance SearXNG\",\"template_endpoint\":\"URL avec {query}\",\"saved\":\"Enregistré\",\"invalid\":\"Invalide\",\"input_required\":\"Entrée requise\"}}"
+    assert search_choose_provider(catalog)? == "Choisissez un moteur"
+    assert search_searxng_endpoint(catalog)? == "Instance SearXNG"
+    assert search_template_endpoint(catalog)? == "URL avec {query}"
+    assert search_saved(catalog)? == "Enregistré"
+}
+
+test "localized bookmark status text is read from the catalog" {
+    let catalog = "{\"bookmarks\":{\"title\":\"Signets\",\"added\":\"Enregistré\",\"removed\":\"Supprimé\",\"already_saved\":\"Déjà présent\",\"empty\":\"Vide\",\"not_found\":\"Introuvable\",\"invalid\":\"URL invalide\"}}"
+    assert bookmarks_title(catalog)? == "Signets"
+    assert bookmarks_added(catalog)? == "Enregistré"
+    assert bookmarks_removed(catalog)? == "Supprimé"
+    assert bookmarks_not_found(catalog)? == "Introuvable"
+}

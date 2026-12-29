@@ -1,0 +1,79 @@
+namespace casbrowser.navigation
+
+pub struct History {
+    entries: Vec<str>,
+    cursor: u64,
+    has_current: bool,
+}
+
+pub fn new() -> History {
+    History {
+        entries: Vec.new<str>(),
+        cursor: 0,
+        has_current: false,
+    }
+}
+
+pub fn navigate(move history: History, url: std.url.Url) -> History {
+    let next = history
+    if next.has_current {
+        next.entries.truncate(next.cursor + 1)
+    }
+    next.entries.push(url.href())
+    next.cursor = next.entries.len() - 1
+    next.has_current = true
+    next
+}
+
+pub fn current(history: History) -> Option<str> {
+    if history.has_current {
+        history.entries.get_cloned(history.cursor)
+    } else {
+        .None
+    }
+}
+
+pub fn back_target(history: History) -> Option<str> {
+    if history.has_current && history.cursor > 0u64 {
+        history.entries.get_cloned(history.cursor - 1u64)
+    } else {
+        .None
+    }
+}
+
+pub fn forward_target(history: History) -> Option<str> {
+    if history.has_current && history.cursor + 1u64 < history.entries.len() {
+        history.entries.get_cloned(history.cursor + 1u64)
+    } else {
+        .None
+    }
+}
+
+pub fn resolve_link(current_url: str, reference: str) -> Option<str> fails { std.Malformed } {
+    let target = std.url.resolve(current_url, reference)?.href()
+    if casbrowser.origin.safe_http_url(target) {
+        .Some(target)
+    } else {
+        .None
+    }
+}
+
+pub fn back(move history: History) -> History {
+    let next = history
+    if next.has_current && next.cursor > 0 {
+        next.cursor -= 1
+    }
+    next
+}
+
+pub fn forward(move history: History) -> History {
+    let next = history
+    if next.has_current && next.cursor + 1 < next.entries.len() {
+        next.cursor += 1
+    }
+    next
+}
+
+priv fn length(history: History) -> u64 {
+    history.entries.len()
+}

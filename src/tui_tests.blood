@@ -1,0 +1,170 @@
+namespace casbrowser.tui_surface
+
+test "TUI shows URL, page content, and localized quit hint" {
+    let links = Vec.new<casbrowser.html.Link>()
+    links.push(casbrowser.html.Link { label: "More information", href: "https://example.org/more" })
+    let state = State {
+        title: "Example Domain",
+        url: "https://example.org/",
+        body: "Example Domain",
+        links,
+        license_body: "MIT License",
+        license_title: "Open Source Licenses",
+        quit_hint: "Press l for licenses; q to close CasBrowser",
+        link_hint: "n next; o open; b/f nav; m save; g marks; l lic; q quit",
+        navigation_failed: "Could not load the page",
+    }
+    let app = tui.TestApp.new<Message>(60, 12)
+    app.draw { mut view => draw(state, mut view) }
+    assert app.contains("https://example.org/")
+    assert app.contains("Example Domain")
+    assert app.contains("More information — https://example.org/more")
+    assert app.contains("n next; o open; b/f nav; m save; g marks; l lic; q quit")
+}
+
+test "TUI license view renders its document in the scrollable page pane" {
+    let state = State {
+        title: "Open Source Licenses",
+        url: "https://example.org/",
+        body: "Example Domain",
+        links: Vec.new<casbrowser.html.Link>(),
+        license_body: "MIT License",
+        license_title: "Open Source Licenses",
+        quit_hint: "Press l for licenses; q to close CasBrowser",
+        link_hint: "n next; o open; b/f nav; m save; g marks; l lic; q quit",
+        navigation_failed: "Could not load the page",
+        show_licenses: true,
+    }
+    let app = tui.TestApp.new<Message>(60, 12)
+    app.draw { mut view => draw(state, mut view) }
+    assert app.contains("Open Source Licenses")
+    assert app.contains("MIT License")
+}
+
+test "TUI keeps navigation hints available when a page has no links" {
+    let state = State {
+        title: "Example Domain",
+        url: "https://example.org/",
+        body: "No links on this page",
+        links: Vec.new<casbrowser.html.Link>(),
+        license_body: "",
+        license_title: "Open Source Licenses",
+        quit_hint: "Press l for licenses; q to close CasBrowser",
+        link_hint: "n next; o open; b/f nav; m save; g marks; l lic; q quit",
+        navigation_failed: "Could not load the page",
+    }
+    let app = tui.TestApp.new<Message>(60, 12)
+    app.draw { mut view => draw(state, mut view) }
+    assert app.contains("b/f nav; m save; g marks")
+}
+
+fn open_fixture_link(mut state: State) -> tui.Action {
+    let reply = http.StubReply.Ok {
+        status: 200u16,
+        body: std.bytes.of_str("<title>Next page</title><p>Loaded successfully</p>"),
+    }
+    let config = http.ClientStubConfig.empty().with_default_reply(reply)
+    provide { http.Client.Stub(move config) } {
+        open_selected_link(mut state)
+    }
+}
+
+fn move_fixture_history(mut state: State, backward: bool) -> tui.Action {
+    let reply = http.StubReply.Ok {
+        status: 200u16,
+        body: std.bytes.of_str("<title>History page</title><p>History loaded</p>"),
+    }
+    let config = http.ClientStubConfig.empty().with_default_reply(reply)
+    provide { http.Client.Stub(move config) } {
+        move_history(mut state, backward)
+    }
+}
+
+test "TUI opens a selected link and adds it to session history" {
+    let links = Vec.new<casbrowser.html.Link>()
+    links.push(casbrowser.html.Link { label: "Next", href: "/next" })
+    let history = Vec.new<str>()
+    history.push("https://example.org/")
+    let state = State {
+        title: "Example Domain",
+        url: "https://example.org/",
+        body: "Original page",
+        links,
+        license_body: "",
+        license_title: "Open Source Licenses",
+        quit_hint: "q to quit",
+        link_hint: "n for next link; o to open",
+        navigation_failed: "Could not load the page",
+        history,
+    }
+    let action = open_fixture_link(mut state)
+    assert action is .Redraw
+    assert state.url == "https://example.org/next"
+    assert state.title == "Next page"
+    assert state.body == "Loaded successfully"
+    assert state.history.len() == 2
+    assert state.history_cursor == 1
+    let back_action = move_fixture_history(mut state, true)
+    assert back_action is .Redraw
+    assert state.url == "https://example.org/"
+    assert state.history_cursor == 0
+    let forward_action = move_fixture_history(mut state, false)
+    assert forward_action is .Redraw
+    assert state.url == "https://example.org/next"
+    assert state.history_cursor == 1
+}
+
+test "TUI bookmark list displays saved URLs and its own navigation hint" {
+    let saved = Vec.new<casbrowser.html.Link>()
+    saved.push(casbrowser.html.Link { label: "https://example.org/saved", href: "https://example.org/saved" })
+    let state = State {
+        title: "Example Domain",
+        url: "https://example.org/",
+        body: "Page content",
+        links: Vec.new<casbrowser.html.Link>(),
+        bookmarks: saved,
+        license_body: "",
+        license_title: "Open Source Licenses",
+        bookmarks_title: "Bookmarks",
+        bookmarks_empty: "No bookmarks saved.",
+        bookmark_hint: "n next; o open; g page; l lic; q quit",
+        quit_hint: "q quit",
+        link_hint: "n next; o open; b/f nav; m save; g marks; l lic; q quit",
+        navigation_failed: "Could not load the page",
+        show_bookmarks: true,
+    }
+    let app = tui.TestApp.new<Message>(60, 12)
+    app.draw { mut view => draw(state, mut view) }
+    assert app.contains("Bookmarks")
+    assert app.contains("https://example.org/saved")
+    assert app.contains("n next; o open; g page")
+}
+
+test "TUI opens a bookmark in the shared navigation path" {
+    let saved = Vec.new<casbrowser.html.Link>()
+    saved.push(casbrowser.html.Link { label: "Saved page", href: "https://example.org/saved" })
+    let history = Vec.new<str>()
+    history.push("https://example.org/")
+    let state = State {
+        title: "Bookmarks",
+        url: "https://example.org/",
+        body: "",
+        links: Vec.new<casbrowser.html.Link>(),
+        bookmarks: saved,
+        license_body: "",
+        license_title: "Open Source Licenses",
+        bookmarks_title: "Bookmarks",
+        bookmarks_empty: "No bookmarks saved.",
+        bookmark_hint: "n next; o open; g page; l lic; q quit",
+        quit_hint: "q quit",
+        link_hint: "n next; o open; b/f nav; m save; g marks; l lic; q quit",
+        navigation_failed: "Could not load the page",
+        show_bookmarks: true,
+        history,
+    }
+    let action = open_fixture_link(mut state)
+    assert action is .Redraw
+    assert state.url == "https://example.org/saved"
+    assert !state.show_bookmarks
+    assert state.history.len() == 2
+}

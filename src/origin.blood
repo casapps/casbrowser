@@ -1,0 +1,46 @@
+namespace casbrowser.origin
+
+pub struct Origin {
+    pub serialized: str,
+}
+
+pub fn supports_http(url: str) -> bool {
+    let lower = std.text.ascii_lower_str(url)
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
+
+pub fn has_userinfo(url: str) -> bool {
+    let lower = std.text.ascii_lower_str(url)
+    let authority_start = if lower.starts_with("https://") {
+        8u64
+    } else if lower.starts_with("http://") {
+        7u64
+    } else {
+        return false
+    }
+    let cursor = authority_start
+    while cursor < lower.len() {
+        let byte = lower.byte(cursor)
+        if byte == 47u8 || byte == 63u8 || byte == 35u8 { return false }
+        if byte == 64u8 { return true }
+        cursor = cursor + 1
+    }
+    false
+}
+
+pub fn safe_http_url(url: str) -> bool {
+    supports_http(url) && !has_userinfo(url)
+}
+
+pub fn parse(url: str) -> Origin fails { std.Malformed } {
+    let parsed = std.url.parse(url)?
+    Origin { serialized: parsed.origin() }
+}
+
+pub fn same(left: Origin, right: Origin) -> bool {
+    left.serialized == right.serialized
+}
+
+pub fn same_url(left: str, right: str) -> bool fails { std.Malformed } {
+    same(parse(left)?, parse(right)?)
+}

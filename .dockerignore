@@ -1,0 +1,61 @@
+# .dockerignore created on 12/27/26
+
+# version control
+.git/
+.gitignore
+.gitattributes
+
+# CI/CD files
+.github/
+.gitea/
+.forgejo/
+.gitlab-ci.yml
+Jenkinsfile
+
+# local and secret config
+.env
+.env.*
+app.env
+default.env
+
+# build artifacts and runtime data
+binaries/
+releases/
+build/
+dist/
+out/
+target/
+.ci-tmp/
+volumes/
+docker/volumes/
+
+# docs not required at runtime; keep the user README and license
+docs/
+*.md
+!README.md
+!LICENSE.md
+
+# build happens inside Docker
+Makefile
+
+# IDE and OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# AI config directories
+.claude/
+.cursor/
+.aider/
+.ai/
+.windsurf/
+
+# local caches
+.cache/
+node_modules/
+coverage/
+*.log
+*.tmp

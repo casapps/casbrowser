@@ -1,0 +1,136 @@
+namespace casbrowser.html
+
+test "HTML tokenizer extracts text and ignores markup and comments" {
+    let document = parse("<!doctype html><p title=\"one > two\">Hello 世界</p><!-- hidden -->")
+    assert text_content(document)? == "Hello 世界"
+}
+
+test "incomplete markup is kept as text" {
+    let document = parse("Before <section")
+    assert text_content(document)? == "Before <section"
+}
+
+test "script and style element contents are excluded from text projection" {
+    let document = parse("<p>Visible</p><style>hidden-style</style><script>hidden-script</script>")
+    assert text_content(document)? == "Visible"
+}
+
+test "script and style raw text does not tokenize embedded angle brackets" {
+    let document = parse("<script>if (a < b) { const text = '<p>not markup</p>'; }</script><style>.x::after { content: '<b>'; }</style><p>visible</p>")
+    assert text_content(document)? == "visible"
+}
+
+test "HTML self-closing flags do not close non-void raw text elements" {
+    let document = parse("<script/>if (a < b) { text = '<p>hidden</p>'; }</script><p>visible</p>")
+    assert text_content(document)? == "visible"
+}
+
+test "textarea and title use character references without parsing embedded markup" {
+    let document = parse("<textarea>A < B &amp; C</textarea><title>Page < name</title>")
+    assert text_content(document)? == "A < B & C"
+}
+
+test "paragraphs add line breaks and common entities decode" {
+    let document = parse("<p>Fish &amp; chips</p><p>Second &lt; third</p>")
+    assert text_content(document)? == "Fish & chips\nSecond < third"
+}
+
+test "HTML text decodes the WHATWG named and numeric character references" {
+    let document = parse("<p>&copy; &NotEqualTilde; &#x80; &#00000065;</p>")
+    assert text_content(document)? == "© ≂̸ € A"
+}
+
+test "image alternative text is included in the accessible text projection" {
+    let document = parse("<p>Before <img src='/image.png' alt='A&amp;B'> after</p>")
+    assert text_content(document)? == "Before A&B after"
+}
+
+test "HTML attribute lookup handles names, quoting, entities, and boolean attributes" {
+    let data = "INPUT DISABLED id='main' title=Fish&amp;Chips class=field"
+    assert attribute(data, "id").unwrap_or("") == "main"
+    assert attribute(data, "title").unwrap_or("") == "Fish&Chips"
+    assert attribute(data, "class").unwrap_or("") == "field"
+    assert attribute(data, "disabled").unwrap_or("missing") == ""
+    assert attribute(data, "absent").is_none()
+}
+
+test "HTML attribute character references use attribute decoding rules" {
+    assert attribute("a title='&copy; &amp; &notit;'", "title").unwrap_or("") == "© & &notit;"
+}
+
+test "HTML duplicate attributes keep the first value" {
+    assert attribute("a href='/first' HREF='/second'", "href").unwrap_or("") == "/first"
+}
+
+test "hidden and aria-hidden elements do not appear in the text projection" {
+    let document = parse("<p>Shown</p><p hidden>Hidden</p><p aria-hidden='true'>Also hidden</p><p style='display: NONE'>Display hidden</p><p style='visibility: HIDDEN'>Visibility hidden</p><p aria-hidden='TRUE'>ARIA hidden</p>")
+    assert text_content(document)? == "Shown"
+}
+
+test "embedded stylesheets hide matching elements and keep visible link targets" {
+    let document = parse("<style>p { display: none } .shown { display: block } #secret { visibility: hidden }</style><p>Hidden by type</p><p class='shown'>Shown by class</p><a id='secret' href='/private'>Hidden link</a><a class='shown' href='/public'>Visible link</a>")
+    let content = page_content(document)?
+    assert content.text == "Shown by class\nVisible link"
+    assert content.links.len() == 1
+    assert links_text(content.links.view_of())? == "• Visible link — /public\n"
+}
+
+test "embedded stylesheets match HTML attribute selectors" {
+    let document = parse("<style>a[download] { display: none } [data-ad='slot'] { visibility: hidden }</style><a download href='/hidden'>Download</a><a href='/shown'>Visible</a><div data-ad='slot'>Advertisement</div>")
+    let content = page_content(document)?
+    assert content.text == "Visible"
+    assert links_text(content.links.view_of())? == "• Visible — /shown\n"
+}
+
+test "CSS visibility inherits while visible descendants can override hidden ancestors" {
+    let document = parse("<p style='visibility:hidden'>Hidden parent<span>Hidden child</span><span style='visibility:visible'>Visible child</span></p><div style='visibility:hidden'><a href='/hidden'>Hidden link</a><a style='visibility:visible' href='/shown'>Shown link</a></div>")
+    let content = page_content(document)?
+    assert content.text == "Visible child\nShown link"
+    assert links_text(content.links.view_of())? == "• Shown link — /shown\n"
+}
+
+test "opening list items implicitly closes the preceding list item" {
+    let document = parse("<ul><li hidden>Hidden<li>Visible</ul>")
+    assert text_content(document)? == "• Visible"
+}
+
+test "nested list items render readable markers and line breaks" {
+    let document = parse("<ul><li>First<li>Second<ul><li>Nested</ul></ul>")
+    assert text_content(document)? == "• First\n• Second\n• Nested"
+}
+
+test "ordered and nested lists preserve their distinct item markers" {
+    let document = parse("<ol><li>First<li>Second<ul><li>Nested</ul><li>Third</ol>")
+    assert text_content(document)? == "1. First\n2. Second\n• Nested\n3. Third"
+}
+
+test "hidden ordered list items do not consume a visible number" {
+    let document = parse("<ol><li hidden>Hidden<li>Visible</ol>")
+    assert text_content(document)? == "1. Visible"
+}
+
+test "ancestor end tags are not swallowed by nested elements" {
+    let document = parse("<div hidden><span>Hidden</div><p>Shown</p>")
+    assert text_content(document)? == "Shown"
+}
+
+test "page content uses the parsed document title" {
+    let content = page_content(parse("<html><head><title>Example &amp; Test</title></head><body><p>Visible</p></body></html>"))?
+    assert content.title == "Example & Test"
+    assert content.text == "Visible"
+}
+
+test "page content retains visible anchor labels and destinations" {
+    let content = page_content(parse("<p><a href='/about'>About us</a> <a href='https://example.org'>Example</a><a hidden href='/hidden'>Hidden</a></p>"))?
+    assert content.links.len() == 2
+    assert links_text(content.links.view_of())? == "• About us — /about\n• Example — https://example.org\n"
+}
+
+test "deeply nested markup is bounded before tree traversal" {
+    let source = std.bytes.Bytes.new()
+    for _ in 0u64..4096u64 { source.push_str("<div>") }
+    source.push_str("bounded")
+    for _ in 0u64..4096u64 { source.push_str("</div>") }
+    let document = parse(source.to_str()?)
+    assert text_content(document)? == "bounded"
+}

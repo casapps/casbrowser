@@ -1,0 +1,133 @@
+namespace casbrowser.runtime_mode
+
+@derive(Copy, std.Eq)
+pub enum Mode {
+    Gui,
+    Tui,
+    Cli,
+}
+
+pub fn parse_mode(value: str) -> Option<Mode> {
+    let normalized = std.text.ascii_lower_str(value.trim())
+    if normalized == "gui" { return .Some(.Gui) }
+    if normalized == "tui" { return .Some(.Tui) }
+    if normalized == "cli" { return .Some(.Cli) }
+    .None
+}
+
+pub fn resolve_mode(explicit_value: str, config_data: str, environment_value: str, automatic: Mode) -> Mode {
+    if !explicit_value.trim().is_empty() {
+        return parse_mode(explicit_value).unwrap_or(automatic)
+    }
+    let configured: Option<Mode> = try {
+        let value = std.json.Cursor.new(std.bytes.of_str(config_data)).field("ui")?.as_str()?
+        parse_mode(value)
+    } catch {
+        std.json.Bad { .. } => .None,
+    }
+    if configured is .Some(mode) { return mode }
+    parse_mode(environment_value).unwrap_or(automatic)
+}
+
+pub fn automatic_mode(interactive_tty: bool, term: str, ci: casbrowser.boolean_value.Value, no_color: str) -> Mode {
+    if !interactive_tty || term == "dumb" || no_color != "" { return .Cli }
+    match ci {
+        .Truthy => .Cli,
+        _ => .Tui,
+    }
+}
+
+pub fn valid_color_request(raw: str) -> bool {
+    let value = std.text.ascii_lower_str(raw.trim())
+    value == "auto" || casbrowser.boolean_value.parse(value) is .Truthy || casbrowser.boolean_value.parse(value) is .Falsey
+}
+
+pub fn color_override(raw: str) -> Option<bool> {
+    let value = std.text.ascii_lower_str(raw.trim())
+    if value == "auto" { return .None }
+    match casbrowser.boolean_value.parse(value) {
+        .Truthy => .Some(true),
+        .Falsey => .Some(false),
+        _ => .None,
+    }
+}
+
+pub fn color_enabled(force_color: Option<bool>, no_color: str, term: str, configured_color: Option<bool>, stdout_is_tty: bool) -> bool {
+    if no_color != "" { return false }
+    if force_color is .Some(false) { return false }
+    if term == "dumb" { return force_color is .Some(true) }
+    if force_color is .Some(forced) { return forced }
+    if configured_color is .Some(configured) { return configured }
+    stdout_is_tty
+}
+
+pub fn environment(name: str) -> str needs { std.sys.Env } {
+    let value: Option<str> = try {
+        .Some(std.os.env(name)?)
+    } catch {
+        std.NotFound { .. } => .None,
+    }
+    value.unwrap_or("")
+}
+
+pub fn detect() -> Mode needs { std.sys.Env, terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
+    let term = environment("TERM")
+    let ci = casbrowser.boolean_value.parse(environment("CI"))
+    let no_color = environment("NO_COLOR")
+    let host = terminal.Host.open_options(terminal.HostOptions { mouse: false, kitty: false, probes: false })
+    let interactive_tty = host.is_tty()
+    let _ = terminal.Host.close(move host)
+    automatic_mode(interactive_tty, term, ci, no_color)
+}
+
+pub fn stdout_is_tty() -> bool needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
+    let host = terminal.Host.open_options(terminal.HostOptions { mouse: false, kitty: false, probes: false })
+    let interactive_tty = host.is_tty()
+    let _ = terminal.Host.close(move host)
+    interactive_tty
+}
+
+test "automatic mode selects TUI only for usable interactive terminals" {
+    assert automatic_mode(true, "xterm-256color", casbrowser.boolean_value.Value.Falsey, "") is .Tui
+    assert automatic_mode(false, "xterm-256color", casbrowser.boolean_value.Value.Falsey, "") is .Cli
+    assert automatic_mode(true, "dumb", casbrowser.boolean_value.Value.Falsey, "") is .Cli
+    assert automatic_mode(true, "xterm-256color", casbrowser.boolean_value.Value.Truthy, "") is .Cli
+    assert automatic_mode(true, "xterm-256color", casbrowser.boolean_value.Value.Falsey, "1") is .Cli
+    assert automatic_mode(true, "xterm-256color", casbrowser.boolean_value.Value.Falsey, " ") is .Cli
+}
+
+test "color requests accept auto and the shared truthy and falsey words" {
+    assert valid_color_request(" auto ")
+    assert valid_color_request("enabled")
+    assert valid_color_request("nee")
+    assert !valid_color_request("ask")
+    assert !valid_color_request("perhaps")
+    assert color_override("auto").is_none()
+    assert color_override("yes") == .Some(true)
+    assert color_override("off") == .Some(false)
+}
+
+test "color enablement follows NO_COLOR, explicit flags, TERM, config, and TTY" {
+    assert !color_enabled(.Some(true), "1", "xterm", .Some(true), true)
+    assert !color_enabled(.Some(false), "", "xterm", .Some(true), true)
+    assert !color_enabled(.None, "", "dumb", .Some(true), true)
+    assert color_enabled(.Some(true), "", "dumb", .Some(false), false)
+    assert color_enabled(.Some(true), "", "xterm", .Some(false), false)
+    assert !color_enabled(.Some(false), "", "xterm", .Some(true), true)
+    assert color_enabled(.None, "", "xterm", .Some(true), false)
+    assert !color_enabled(.None, "", "xterm", .Some(false), true)
+    assert color_enabled(.None, "", "xterm", .None, true)
+    assert !color_enabled(.None, "", "xterm", .None, false)
+}
+
+test "runtime mode precedence is explicit flag then config then environment then detection" {
+    assert resolve_mode("cli", "{\"ui\":\"tui\"}", "gui", .Gui) == .Cli
+    assert resolve_mode("", "{\"ui\":\"tui\"}", "cli", .Gui) == .Tui
+    assert resolve_mode("", "{}", "cli", .Gui) == .Cli
+    assert resolve_mode("", "{}", "invalid", .Gui) == .Gui
+}
+
+test "runtime mode ignores malformed or invalid configuration values" {
+    assert resolve_mode("", "not json", "cli", .Tui) == .Cli
+    assert resolve_mode("", "{\"ui\":\"invalid\"}", "", .Tui) == .Tui
+}

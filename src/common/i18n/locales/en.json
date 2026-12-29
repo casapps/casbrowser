@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "language": "en",
+    "name": "English",
+    "native_name": "English",
+    "direction": "ltr",
+    "version": "1.0.0"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…"
+  },
+  "errors": {
+    "invalid_url": "Invalid URL",
+    "license_unavailable": "The license document could not be read",
+    "locale_unavailable": "Locale unavailable",
+    "navigation_failed": "Could not load the page"
+  },
+  "browser": {
+    "open_url": "Open an HTTP(S) URL or search query",
+    "usage": "Usage: casbrowser [--version|-v] [--ui gui|tui|cli] <URL-or-query> | [--ui tui|cli] [--licenses|--bookmarks|--bookmark URL|--remove-bookmark URL|--set-search-provider ID|--set-search-template ID URL]",
+    "version_label": "Version:",
+    "commit_label": "Commit ID:",
+    "build_date_label": "Build date:"
+  },
+  "gui": {
+    "back": "Back",
+    "forward": "Forward"
+  },
+  "format": {
+    "date": "%B %d, %Y",
+    "time": "%H:%M:%S",
+    "datetime": "%B %d, %Y at %H:%M:%S %Z"
+  },
+  "calendar": {
+    "months": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ],
+    "digits": "0123456789",
+    "day_periods": {
+      "am": "AM",
+      "pm": "PM"
+    }
+  },
+  "plurals": {
+    "items": {
+      "one": "{count} item",
+      "other": "{count} items"
+    }
+  },
+  "tui": {
+    "licenses_title": "Open Source Licenses",
+    "link_hint": "n next; o open; b/f nav; m save; g marks; l lic; q quit",
+    "bookmark_hint": "n next; o open; g page; l lic; q quit",
+    "quit_hint": "Press l for licenses; q to close CasBrowser"
+  },
+  "search": {
+    "choose_provider": "Choose a search provider: 1 DuckDuckGo, 2 SearXNG, 3 Scourli, 4 custom, 5 Google Search (optional):",
+    "searxng_endpoint": "Enter the SearXNG instance base URL:",
+    "template_endpoint": "Enter a full HTTP(S) search URL with exactly one {query} token:",
+    "saved": "Search provider saved.",
+    "invalid": "Invalid choice or search URL. Try again.",
+    "input_required": "Search setup needs interactive input. Start CasBrowser in a terminal."
+  },
+  "bookmarks": {
+    "title": "Bookmarks",
+    "added": "Bookmark saved.",
+    "removed": "Bookmark removed.",
+    "already_saved": "Bookmark already exists.",
+    "empty": "No bookmarks saved.",
+    "not_found": "Bookmark not found.",
+    "invalid": "Bookmark URL must use HTTP or HTTPS."
+  }
+}

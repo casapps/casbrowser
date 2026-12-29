@@ -1,0 +1,79 @@
+namespace casbrowser
+
+test "parses an absolute HTTPS URL" {
+    let url = std.url.parse("https://example.org/path")?
+    assert url.origin() == "https://example.org"
+    assert url.href() == "https://example.org/path"
+}
+
+test "rejects a URL without a scheme" {
+    let rejected = try {
+        std.url.parse("example.org/path")?
+        false
+    } catch {
+        std.Malformed { .. } => true,
+    }
+    assert rejected
+}
+
+test "help and version flags work after positional and option arguments" {
+    let help_after_url = Vec.new<str>()
+    help_after_url.push("https://example.org/")
+    help_after_url.push("--help")
+    assert requested_standard_flag(help_after_url.view_of(), "--help", "-h")
+
+    let version_after_mode = Vec.new<str>()
+    version_after_mode.push("--ui")
+    version_after_mode.push("tui")
+    version_after_mode.push("--version")
+    assert requested_standard_flag(version_after_mode.view_of(), "--version", "-v")
+
+    let debug_flag = Vec.new<str>()
+    debug_flag.push("--debug")
+    assert requested_standard_flag(debug_flag.view_of(), "--debug", "")
+}
+
+test "help and version text used as option values are not treated as flags" {
+    let bookmark_value = Vec.new<str>()
+    bookmark_value.push("--bookmark")
+    bookmark_value.push("--help")
+    assert !requested_standard_flag(bookmark_value.view_of(), "--help", "-h")
+
+    let template_value = Vec.new<str>()
+    template_value.push("--set-search-template")
+    template_value.push("custom")
+    template_value.push("--version")
+    assert !requested_standard_flag(template_value.view_of(), "--version", "-v")
+
+    let color_value = Vec.new<str>()
+    color_value.push("--color")
+    color_value.push("--help")
+    assert !requested_standard_flag(color_value.view_of(), "--help", "-h")
+
+    let debug_value = Vec.new<str>()
+    debug_value.push("--bookmark")
+    debug_value.push("--debug")
+    assert !requested_standard_flag(debug_value.view_of(), "--debug", "")
+}
+
+test "shell commands are detected after ordinary flags and positional arguments" {
+    let arguments = Vec.new<str>()
+    arguments.push("--ui")
+    arguments.push("tui")
+    arguments.push("https://example.org/")
+    arguments.push("--shell")
+    arguments.push("init")
+    assert shell_option_index(arguments.view_of()) == .Some(3u64)
+
+    let value = Vec.new<str>()
+    value.push("--bookmark")
+    value.push("--shell")
+    value.push("page")
+    assert shell_option_index(value.view_of()).is_none()
+
+    let color_value = Vec.new<str>()
+    color_value.push("--color")
+    color_value.push("--shell")
+    color_value.push("init")
+    assert shell_option_index(color_value.view_of()).is_none()
+}
