@@ -21,11 +21,13 @@ must precede shipping codec, DRM, and VPN integrations.
   CLDR plural validation, localized date/time formatting, and translated GUI,
   TUI, CLI, help, accessibility, and notification text.
 - [ ] Complete runtime behavior from AI.md PARTS 3, 4, and 7: desktop GUI
-  auto-detection and backend fallback, universal CLI flags, built-in shell
-  completion and initialization, output and color rules, full theme tokens,
-  and rotating application/error logs. UI mode precedence, Linux per-user path
-  resolution, and position-independent `--help`/`--version` recognition are
-  implemented; the remaining CLI and runtime behavior is unimplemented.
+  auto-detection and backend fallback, universal CLI flags, output and color
+  rules, full theme tokens, and rotating application/error logs. Embedded
+  completion scripts and initialization commands now exist for Bash, Zsh,
+  Fish, PowerShell, and pwsh, with shared option/value definitions; actual
+  shell-driven acceptance tests for every supported shell remain. UI mode
+  precedence, Linux per-user path resolution, and position-independent
+  `--help`/`--version` recognition are implemented.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The

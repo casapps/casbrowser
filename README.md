@@ -125,6 +125,18 @@ docker run --rm casbrowser:local --licenses
 `--credits` is an alias. An interactive terminal opens the scrollable TUI
 license view automatically; use `--ui cli` to force plain output.
 
+Install built-in completions into the current shell, or print a script for a
+specific shell:
+
+```sh
+eval "$(casbrowser --shell init)"
+casbrowser --shell completions bash
+```
+
+Bash, Zsh, Fish, PowerShell, and pwsh scripts query CasBrowser for current
+option candidates. POSIX `sh`, `dash`, and `ksh` receive a safe no-op from
+`--shell init`; completion scripts are unavailable for those shells.
+
 ## GUI and terminal modes
 
 The native GUI adapter currently shows the page title, URL, extracted text,
