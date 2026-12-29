@@ -5,6 +5,7 @@ pub struct Page {
     pub url: str,
     pub body: str,
     pub links: Vec<casbrowser.html.Link>,
+    pub theme: ui.tokens.Theme,
     pub navigation_failed: str,
     pub loading_label: str,
     pub back_label: str,
@@ -165,28 +166,41 @@ fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) n
     }
 }
 
+fn on_window(mut state: State, move message: Message, move commands: ui.Cmds<Message>) -> ui.Cmds<Message> needs { http.Client } {
+    on(mut state, move message, mut commands)
+    commands
+}
+
 pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client } fails { std.Malformed } {
     let history = casbrowser.navigation.navigate(casbrowser.navigation.new(), std.url.parse(page.url)?)
-    ui.app.run(
-        "CasBrowser",
-        1000.0,
-        720.0,
-        State {
-            title: page.title,
-            url: page.url,
-            body: page.body,
-            links: page.links,
-            history,
-            navigation_failed: page.navigation_failed,
-            loading_label: page.loading_label,
-            back_label: page.back_label,
-            forward_label: page.forward_label,
-            status: "",
-            loading: false,
-        },
+    let width = 1000.0
+    let height = 720.0
+    let window = ui.Window.open(width, height, "CasBrowser", page.theme, ui.SurfaceMode.Standard {})
+    if !window.is_open() { return 2u8 }
+    defer window.close()
+    let scene = ui.Scene.new<Message>(width, height)
+    let state = State {
+        title: page.title,
+        url: page.url,
+        body: page.body,
+        links: page.links,
+        history,
+        navigation_failed: page.navigation_failed,
+        loading_label: page.loading_label,
+        back_label: page.back_label,
+        forward_label: page.forward_label,
+        status: "",
+        loading: false,
+    }
+    ui.Window.run_with(
+        mut window,
+        mut scene,
+        mut state,
+        16u64,
         draw,
-        on,
+        on_window,
     )
+    0u8
 }
 
 test "GUI page state preserves shared engine output" {
@@ -195,6 +209,7 @@ test "GUI page state preserves shared engine output" {
         url: "https://example.org/",
         body: "Visible text",
         links: Vec.new<casbrowser.html.Link>(),
+        theme: ui.tokens.Theme.Light,
         navigation_failed: "Could not load page",
         loading_label: "Loading…",
         back_label: "Back",
@@ -203,6 +218,7 @@ test "GUI page state preserves shared engine output" {
     assert page.title == "Example"
     assert page.url == "https://example.org/"
     assert page.body == "Visible text"
+    assert page.theme is .Light
 }
 
 test "GUI navigation displays loading state and ignores repeated activation" {

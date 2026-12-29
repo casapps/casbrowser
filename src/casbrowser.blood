@@ -434,6 +434,7 @@ pub fn main() -> u8 {
                 url: current_url,
                 body: content.text,
                 links: content.links,
+                theme: config.ui_theme()?,
                 navigation_failed: localization.navigation_failed_message(catalog)?,
                 loading_label: localization.loading_label(catalog)?,
                 back_label: localization.gui_back_label(catalog)?,
