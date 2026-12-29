@@ -137,13 +137,24 @@ Bash, Zsh, Fish, PowerShell, and pwsh scripts query CasBrowser for current
 option candidates. POSIX `sh`, `dash`, and `ksh` receive a safe no-op from
 `--shell init`; completion scripts are unavailable for those shells.
 
+`--color auto|on|off` resolves terminal color policy. `auto` follows stdout
+TTY detection and the `output.color` config value; non-empty `NO_COLOR` always
+disables color, and `TERM=dumb` disables it unless `--color on` is explicit.
+Current CLI page text is plain. When color is disabled or stdout is not a
+TTY, CasBrowser uses CLI text instead of the TUI. `--debug` writes the
+selected surface and page-request progress to stderr.
+
 ## GUI and terminal modes
 
-The native GUI adapter currently shows the page title, URL, extracted text,
-and link destinations, but the current Linux build lacks the renderer and
-window-system runtime dependencies needed to open it. Those dependencies and
-the X11 and Wayland paths remain under implementation and validation. The TUI
-works in a local terminal or a remote SSH, mosh, or other session that
+The native GUI adapter shows the page title, URL, extracted text, and
+clickable HTTP(S) links. Opening a link fetches it through the same guarded
+network path used by TUI navigation. Back and forward controls use session
+history, and navigation displays a localized loading status while requests
+run. Persistent history and the remaining browser controls are not implemented
+yet. The current Linux build lacks the renderer and window-system runtime
+dependencies needed to open it. Those dependencies and the X11 and Wayland
+paths remain under implementation and validation. The TUI works in a local
+terminal or a remote SSH, mosh, or other session that
 provides an interactive TTY. Non-interactive use selects CLI text output.
 Startup applies this priority: `--ui` (or `--tui`), the `ui` key in
 `config.json`, `CASBROWSER_UI`, then automatic TUI or CLI detection. Automatic

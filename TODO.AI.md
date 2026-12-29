@@ -24,10 +24,15 @@ must precede shipping codec, DRM, and VPN integrations.
   auto-detection and backend fallback, universal CLI flags, output and color
   rules, full theme tokens, and rotating application/error logs. Embedded
   completion scripts and initialization commands now exist for Bash, Zsh,
-  Fish, PowerShell, and pwsh, with shared option/value definitions; actual
-  shell-driven acceptance tests for every supported shell remain. UI mode
-  precedence, Linux per-user path resolution, and position-independent
-  `--help`/`--version` recognition are implemented.
+  Fish, PowerShell, and pwsh, with shared option/value definitions. Built
+  binary completion checks pass in Bash for both option orders; generated
+  script behavior still needs equivalent checks in Zsh, Fish, PowerShell, and
+  pwsh. `--color` parsing and precedence are implemented and tested, including
+  `NO_COLOR`, `TERM=dumb`, config, and TTY behavior; full output styling
+  integration remains. `--debug` now writes surface and page-request progress
+  to stderr, but rotating application/error logs and a page-request smoke test
+  remain. UI mode precedence, Linux per-user path resolution, and
+  position-independent `--help`/`--version` recognition are implemented.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The
@@ -56,12 +61,20 @@ must precede shipping codec, DRM, and VPN integrations.
   pinned pre-alpha Blood compiler and documented targets before committing to
   subsystem architecture. Track missing language/runtime, networking, graphics,
   audio/video, and accessibility capabilities as explicit dependencies or
-  project-owned work.
+  project-owned work. `package.blood` pins Blood 0.0.25 and the locked direct
+  packages are `http`, `tui`, `ui`, `ui.app`, and `html`; that graph has no
+  JavaScript runtime or standards DOM/CSS engine. The upstream 0.0.25 release
+  identifies itself as a targeted patch release with no new breaking changes
+  ([release notes](https://github.com/anomalyco/blood/releases/tag/v0.0.25));
+  the upstream standard-library inventory likewise documents web formats but
+  no JavaScript engine ([standard library guide](https://github.com/anomalyco/blood/blob/dev/std/README.md)).
 - [ ] Design the Blood-owned browser engine architecture, including parser,
   DOM, JavaScript runtime, CSS cascade/layout, painting, networking, storage,
   media, process isolation, and full resource limits. Buffered page fetches now
   reject URL userinfo, follow at most 10 redirects without HTTPS downgrade, and
-  cap each response at 64 MiB; broader engine and configurable limits remain.
+  cap each response at 64 MiB. HTML tree construction now caps nesting at 256
+  levels, with a 4,096-level regression test; broader engine and configurable
+  limits remain.
 - [ ] Define GUI and TUI rendering behavior over the shared engine, including
   terminal input, scrolling, forms, canvas, graphics, and accessibility.
 - [ ] Specify accessible interaction requirements for the full browser UI and
@@ -89,7 +102,11 @@ must precede shipping codec, DRM, and VPN integrations.
 
 ## Product surfaces and built-in capabilities
 
-- [ ] Implement a GUI with first-class X11 and Wayland support.
+- [ ] Implement a GUI with first-class X11 and Wayland support. GUI page links
+  now use accessible buttons and navigate through the shared guarded fetch and
+  HTML projection path. Session back/forward controls and a localized loading
+  status are implemented; persistent history, background network execution,
+  the rest of browser controls, and renderer/runtime dependencies remain.
 - [ ] Implement a full interactive TUI using the same engine, security policy,
   and browser capabilities as the GUI in local, SSH, and mosh sessions.
 - [ ] Implement CLI automation for opening, downloading, and managing browser
@@ -111,12 +128,25 @@ must precede shipping codec, DRM, and VPN integrations.
   non-color state cues, and reduced motion. The TUI already supports the 12
   named dark and 12 named light palettes, and its semantic foreground roles
   pass the 4.5:1 contrast check against all palette surfaces.
-- [ ] Implement the built-in feature equivalents identified from current
-  Chrome and Firefox extension rankings, using open-source and self-hostable
-  integrations where available: PDF/document tools; malware and URL
-  protection; remote desktop; writing and accessibility assistance; enterprise
-  SSO; site/tab automation; screenshots; dark display; and built-in video
-  enhancements. Do not add coupon or translation-service dependencies. Keep AI
+- [ ] Implement built-in equivalents for the most-used extension capabilities,
+  using open-source and self-hostable integrations where available. Store
+  listings do not expose one normalized cross-browser top-25 ranking, so this
+  research uses each store's current listing metrics and popular/recommended
+  pages instead of claiming a shared rank order. The current sample includes
+  Chrome listings for Adobe Acrobat, Grammarly, AdGuard, GoFullPage, Bitwarden,
+  Dark Reader, React Developer Tools, SponsorBlock, OneTab, and Web Developer;
+  Firefox popular/recommended listings include uBlock Origin, Privacy Badger,
+  SponsorBlock, LeechBlock NG, FoxyTab, Multi-Account Containers, Cookie
+  AutoDelete, ClearURLs, Tab Session Manager, and Tree Style Tab. See the
+  [Chrome listings](https://chromewebstore.google.com/category/extensions?hl=en-US),
+  and [Firefox popular extensions](https://addons.mozilla.org/en-US/firefox/extensions/?sort=popular).
+  Build the browser's own PDF/document tools; ad, tracker, malware and tracking-
+  URL protection; password/passkey support; screenshots; page darkening; writing
+  and accessibility assistance; tab/session/container management; developer
+  tools; downloads/media extraction; proxy/VPN and SSO controls; and video
+  enhancements. Use LanguageTool or self-hosted equivalents for writing, and
+  the user-owned Bitwarden/KeePass stores for credentials. Do not add coupon or
+  translation-service dependencies. Keep AI
   disabled and out of the interface until configured with a user-supplied token
   and endpoint. Support Anthropic and OpenAI-compatible services, including
   self-hosted endpoints; disclose content before sending and protect tokens.
