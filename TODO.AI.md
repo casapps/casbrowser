@@ -127,7 +127,12 @@ must precede shipping codec, DRM, and VPN integrations.
   validate GUI themes for WCAG 2.2 AA contrast, text scaling, keyboard focus,
   non-color state cues, and reduced motion. The TUI already supports the 12
   named dark and 12 named light palettes, and its semantic foreground roles
-  pass the 4.5:1 contrast check against all palette surfaces.
+  pass the 4.5:1 contrast check against all palette surfaces. The config layer
+  still has no safe settings writer. The pinned GUI convenience runner starts
+  dark unconditionally; lower-level window APIs accept a theme, while the TUI
+  runtime exposes `set_theme` but its event loop does not expose the runtime to
+  the app callback. Add a preserving config update path and wire both surfaces
+  through supported runtime controls before marking theme settings complete.
 - [ ] Implement built-in equivalents for the most-used extension capabilities,
   using open-source and self-hostable integrations where available. Store
   listings do not expose one normalized cross-browser top-25 ranking, so this
