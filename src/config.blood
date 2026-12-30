@@ -99,11 +99,79 @@ pub fn ui_palette() -> str needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoE
     )
 }
 
+priv fn update_string_field(config_data: str, key: str, value: str) -> Option<str> {
+    let source = if config_data.trim().is_empty() { "{}" } else { config_data }
+    let parsed: Option<std.json.Value> = try {
+        .Some(std.json.Value.parse(source)?)
+    } catch {
+        std.json.Bad { .. } => .None,
+    }
+    let Some(root) = parsed else { return .None }
+    let builder = std.json.object()
+    let found = false
+    match root {
+        .Object { keys, values } => {
+            let count = std.num.min<u64>(keys.len(), values.len())
+            for index in 0..count {
+                let field = keys.get(index)
+                if field == key {
+                    builder.push(field, std.json.Value.Str { value: value.clone() })
+                    found = true
+                } else {
+                    builder.push(field, values.get(index))
+                }
+            }
+        },
+        _ => return .None,
+    }
+    if !found { builder.push(key, std.json.Value.Str { value: value.clone() }) }
+    .Some(std.json.Value.encode(builder.finish()))
+}
+
+priv fn write_string_field(path: str, key: str, value: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let parent = std.path.parent(path) ?? ""
+    if !parent.is_empty() { std.sys.Fs.make_dir_all(parent)? }
+    let current = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { "{}" }
+    let Some(updated) = update_string_field(current, key, value) else { return false }
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_str(updated)
+    std.sys.Fs.write_atomic(path, std.bytes.Bytes.into_vec(move bytes))?
+    true
+}
+
+priv fn save_theme(path: str, mode: ThemeMode) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let value = match mode {
+        ThemeMode.Dark => "dark",
+        ThemeMode.Light => "light",
+        ThemeMode.Auto => "auto",
+    }
+    write_string_field(path, "theme", value)?
+}
+
+priv fn save_palette(path: str, name: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if !casbrowser.palette.valid(name) { return false }
+    write_string_field(path, "palette", std.text.ascii_lower_str(name))?
+}
+
 test "theme layers user environment over config and dark defaults" {
     assert resolve_theme("", "") == ThemeMode.Dark
     assert resolve_theme("{\"theme\":\"light\"}", "") == ThemeMode.Light
     assert resolve_theme("{\"theme\":\"light\"}", " dark ") == ThemeMode.Dark
     assert resolve_theme("{\"theme\":\"auto\"}", "") == ThemeMode.Auto
+}
+
+test "appearance updates preserve existing JSON settings and insert missing fields" {
+    let updated = update_string_field("{\"theme\":\"dark\",\"ui\":\"gui\",\"nested\":{\"x\":1}}", "theme", "light").unwrap_or("")
+    assert resolve_theme(updated, "") == ThemeMode.Light
+    assert updated.contains("\"ui\":\"gui\"")
+    assert updated.contains("\"nested\":{\"x\":1}")
+    let inserted = update_string_field("{\"ui\":\"tui\"}", "palette", "ocean").unwrap_or("")
+    assert ui_palette_name(inserted, "", "") == "ocean"
+}
+
+test "appearance updates reject malformed and non-object config without replacing it" {
+    assert update_string_field("{broken", "theme", "light").is_none()
+    assert update_string_field("[]", "theme", "light").is_none()
 }
 
 test "output color reads only a configured JSON boolean" {
