@@ -183,9 +183,12 @@ The browser settings surface is named **Settings**. GUI Settings > Site
 supports global JavaScript and cookie controls plus add, edit, and delete
 site-domain rules. The TUI supports global controls, current-site overrides,
 and selection, modification, and deletion of saved site rules. These settings
-are saved in `sites.csv`; policy enforcement in the page engine and
-loading the top-250 seed are still in progress. The seed
-and its ranking provenance are documented in
+are saved in `sites.csv`; policy enforcement in navigation, JavaScript, and
+cookies is still in progress. The
+packaged top-250 seed loads in GUI and TUI Settings > Site. Development builds
+look for it under `/usr/share/casbrowser/data`; set `CASBROWSER_DATA_DIR` to
+the artifact `data` directory to use the locally packaged copy. The seed and
+its ranking provenance are documented in
 [`docs/site-policy-seed.md`](docs/site-policy-seed.md).
 
 The bundled site list is derived from the Majestic Million published by

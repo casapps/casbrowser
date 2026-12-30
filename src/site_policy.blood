@@ -183,6 +183,31 @@ priv fn parse_settings(data: str) -> SiteSettings {
     settings
 }
 
+pub fn parse_seed(data: str) -> Vec<Rule> {
+    let rules = Vec.new<Rule>()
+    for line in data.lines() {
+        let fields = line.trim().split(",")
+        if fields.len() != 6u64 || fields[0] == "rank" || fields[2] != "site_and_subdomains" { continue }
+        let Some(domain) = normalize_domain(fields[1]) else { continue }
+        let Some(policy) = parse_policy(fields.view_of(), 3u64) else { continue }
+        rules = replace_rule(rules.view_of(), domain, policy)
+    }
+    rules
+}
+
+pub fn seeded(seed_data: str, settings_data: str) -> SiteSettings {
+    let user = parse_settings(settings_data)
+    let rules = parse_seed(seed_data)
+    let merged = Vec.new<Rule>()
+    for rule in rules.view_of() {
+        merged.push(Rule { domain: rule.domain.clone(), policy: rule.policy })
+    }
+    for rule in user.rules.view_of() {
+        merged = replace_rule(merged.view_of(), rule.domain, rule.policy)
+    }
+    SiteSettings { global: user.global, rules: merged }
+}
+
 priv fn serialize_settings(settings: SiteSettings) -> str fails { std.Malformed } {
     let output = std.bytes.Bytes.new()
     output.push_str("global,${policy_text(settings.global)}\n")
@@ -201,6 +226,12 @@ pub fn save(path: str, settings: SiteSettings) needs { std.sys.Fs } fails { std.
 pub fn load(path: str) -> SiteSettings needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     if !std.sys.Fs.exists(path)? { return SiteSettings { global: defaults(), rules: Vec.new<Rule>() } }
     parse_settings(std.sys.Fs.read_text(path)?)
+}
+
+pub fn load_seeded(seed_path: str, settings_path: str) -> SiteSettings needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let seed_data = if std.sys.Fs.exists(seed_path)? { std.sys.Fs.read_text(seed_path)? } else { "" }
+    let settings_data = if std.sys.Fs.exists(settings_path)? { std.sys.Fs.read_text(settings_path)? } else { "" }
+    seeded(seed_data, settings_data)
 }
 
 pub fn with_rule(settings: SiteSettings, domain: str, policy: Policy) -> Option<SiteSettings> {
@@ -225,6 +256,18 @@ test "site policy defaults allow first-party cookies and deny third-party cookie
     assert policy.first_party_cookies == CookieAction.Allow
     assert policy.third_party_cookies == CookieAction.Deny
 }
+
+test "site policy seed loads valid domains and user settings override seeded rules" {
+    let seed = "rank,domain,scope,javascript,first_party_cookies,third_party_cookies\n1,example.org,site_and_subdomains,allow,allow,deny\n2,invalid domain,site_and_subdomains,allow,allow,deny\n"
+    let user = "global,disabled,deny,allow\nsite,example.org,enabled,allow,allow\n"
+    let settings = seeded(seed, user)
+    assert settings.rules.len() == 1u64
+    assert settings.rules[0].domain == "example.org"
+    assert settings.rules[0].policy.javascript
+    assert settings.global.javascript == false
+    assert settings.global.third_party_cookies == CookieAction.Allow
+}
+
 
 test "site policy domain matching uses label boundaries and normalizes wildcard input" {
     assert matches_domain("facebook.com", "facebook.com")

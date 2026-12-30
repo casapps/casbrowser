@@ -11,6 +11,7 @@ pub struct Page {
     pub back_label: str,
     pub forward_label: str,
     pub site_settings_path: str,
+    pub site_seed_path: str,
 }
 
 struct State {
@@ -24,6 +25,7 @@ struct State {
     back_label: str,
     forward_label: str,
     site_settings_path: str,
+    site_seed_path: str,
     site_settings: casbrowser.site_policy.SiteSettings,
     site_domain_input: ui.TextField,
     site_draft: casbrowser.site_policy.Policy,
@@ -371,7 +373,7 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.s
     if !window.is_open() { return 2u8 }
     defer window.close()
     let scene = ui.Scene.new<Message>(width, height)
-    let loaded_settings = casbrowser.site_policy.load(page.site_settings_path)?
+    let loaded_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path)?
     let state = State {
         title: page.title,
         url: page.url,
@@ -383,6 +385,7 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.s
         back_label: page.back_label,
         forward_label: page.forward_label,
         site_settings_path: page.site_settings_path,
+        site_seed_path: page.site_seed_path,
         site_settings: loaded_settings,
         site_domain_input: ui.TextField {},
         site_draft: casbrowser.site_policy.defaults(),
@@ -409,6 +412,7 @@ test "GUI page state preserves shared engine output" {
         links: Vec.new<casbrowser.html.Link>(),
         theme: ui.tokens.Theme.Light,
         site_settings_path: "/test/config/sites.csv",
+        site_seed_path: "/test/data/site-policy-seed.csv",
         navigation_failed: "Could not load page",
         loading_label: "Loading…",
         back_label: "Back",
@@ -431,6 +435,7 @@ test "GUI navigation displays loading state and ignores repeated activation" {
             std.url.parse("https://example.org/")?,
         ),
         site_settings_path: "/test/config/sites.csv",
+        site_seed_path: "/test/data/site-policy-seed.csv",
         site_settings: casbrowser.site_policy.SiteSettings {
             global: casbrowser.site_policy.defaults(),
             rules: Vec.new<casbrowser.site_policy.Rule>(),

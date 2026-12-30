@@ -7,8 +7,8 @@ that these are the only important sites or a durable ranking.
 
 Every row explicitly seeds the same values: JavaScript enabled, first-party
 cookies allowed, third-party cookies denied, and the domain plus its
-subdomains in scope. The seed is shipped as data but is not loaded by the
-current application yet. Site matching
+subdomains in scope. GUI and TUI settings load this seed, then overlay saved
+user rules by domain. Site matching
 uses a dot-delimited label boundary; a rule for `facebook.com` matches
 `facebook.com` and `www.facebook.com`, but not `notfacebook.com`. Public suffix
 data must be used when validating that a user-entered rule is a registrable
@@ -17,8 +17,8 @@ domain.
 The seed file was extracted from the first 250 rows of the official one-million
 domain download. Rebuild it by selecting rows with global ranks 1 through 250 and
 writing the columns `rank,domain,scope,javascript,first_party_cookies,third_party_cookies`
-with the values shown above. Keep the list ID and generation date in this
-document when refreshing it. Blood 0.0.25 has no documented compile-time asset
+with the values shown above. Record the retrieval date and publisher's source
+response date here when refreshing it. Blood 0.0.25 has no documented compile-time asset
 inclusion feature, so build output and the runtime image package a separate
 copy at `data/site-policy-seed.csv` and `/usr/share/casbrowser/data/site-policy-seed.csv`.
 

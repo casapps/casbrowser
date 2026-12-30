@@ -121,19 +121,21 @@ must precede shipping codec, DRM, and VPN integrations.
   those values and exact-domain-plus-subdomain scope. `src/site_policy.blood`
   now implements those defaults, label-boundary matching, and most-specific
   matching rules, with tests. It also has a tested line-based settings codec
-  and file load/save helpers. GUI Settings > Site now exposes global controls
-  and add/edit/delete domain rules; the TUI exposes global and current-site
-  toggles. Both surfaces persist to the same per-user `sites.csv` file. The
-  seed is not loaded at runtime and stored policies are not enforced by the
-  current navigation, JavaScript, or cookie paths.
+  and file load/save helpers. GUI Settings > Site exposes global controls and
+  add/edit/delete domain rules; the TUI exposes global controls, current-site
+  overrides, and saved-rule selection/edit/delete. Both surfaces persist to
+  the same per-user `sites.csv` file. The
+  packaged seed is loaded in both settings surfaces and saved user rules
+  override seed rows; stored policies are not enforced by current navigation,
+  JavaScript, or cookie paths.
 - [ ] Define and verify default cookie, permission, certificate, and
   site-compatibility behavior so ordinary sites work out of the box while
   advanced users can configure each protection. URL userinfo is rejected at
   fetch and redirect boundaries, direct navigation, page links, bookmarks, and
   search templates; redirect downgrade and loop limits are enforced. Cookie,
   permission, certificate, and broader site-compatibility behavior remains.
-  Validate rules against the public suffix list, load the site seed, and
-  enforce effective policy in navigation, script, and cookie paths. The GUI
+  Validate rules against the public suffix list and enforce effective policy
+  in navigation, script, and cookie paths. The GUI
   editor accepts arbitrary domains. The TUI shows saved rules and can select,
   modify, and delete them; new TUI rules are created for the currently open
   site. Direct arbitrary-domain entry in the TUI remains a parity gap.

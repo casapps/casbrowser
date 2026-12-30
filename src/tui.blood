@@ -17,6 +17,7 @@ pub struct Page {
     bookmarks_added: str,
     bookmarks_already_saved: str,
     site_settings_path: str,
+    site_seed_path: str,
     theme: ui.tokens.Theme,
     palette: str,
 }
@@ -39,6 +40,7 @@ pub struct State {
     bookmarks_already_saved: str = "",
     bookmarks: Vec<casbrowser.html.Link> = Vec.new<casbrowser.html.Link>(),
     site_settings_path: str = "",
+    site_seed_path: str = "",
     site_settings: casbrowser.site_policy.SiteSettings = casbrowser.site_policy.SiteSettings {
         global: casbrowser.site_policy.defaults(),
         rules: Vec.new<casbrowser.site_policy.Rule>(),
@@ -392,7 +394,7 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
         let runtime = tui.Runtime.new<Message>(80, 24, page.theme, terminal.caps_from_env(), config)
         let selected_theme = casbrowser.palette.apply(tui.Runtime.theme(runtime), page.palette)
         tui.Runtime.set_theme(mut runtime, selected_theme)
-        let site_settings = casbrowser.site_policy.load(page.site_settings_path)?
+        let site_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path)?
         let wake = terminal.WakeChannel.open()
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Message>(16)
@@ -414,6 +416,7 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
             bookmarks_added: page.bookmarks_added.clone(),
             bookmarks_already_saved: page.bookmarks_already_saved.clone(),
             site_settings_path: page.site_settings_path.clone(),
+            site_seed_path: page.site_seed_path.clone(),
             site_settings,
             history: {
                 let entries = Vec.new<str>()
