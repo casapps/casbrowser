@@ -340,6 +340,11 @@ fn specificity(selector: str) -> u64 {
             score = score + 1
             compound_start = false
         }
+        else if bracket_depth == 0u64 && byte == 58u8 && position + 5u64 <= selector.len() &&
+            std.text.ascii_lower_str(selector[position..position + 5u64].clone()) == ":root" {
+            score = score + 10u64
+            compound_start = false
+        }
         else if bracket_depth == 0u64 && byte == 35u8 { score = score + 100; compound_start = false }
         else if bracket_depth == 0u64 && byte == 46u8 { score = score + 10; compound_start = false }
         else if bracket_depth == 0u64 && byte != 42u8 { compound_start = false }

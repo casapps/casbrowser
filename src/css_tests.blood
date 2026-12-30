@@ -79,7 +79,7 @@ test "CSS descendant and child combinators match ancestor chains" {
 }
 
 test "CSS root pseudo-class matches the document element in compound selectors" {
-    let root = MatchContext { tag: "html", id: "", classes: "page", attributes: "html class='page'" }
+    let root = MatchContext { tag: "html", id: "", classes: "page", attributes: "html class='page' title='Home'" }
     let child = MatchContext { tag: "main", id: "content", classes: "inside", attributes: "main id='content' class='inside'" }
     let ancestors = Vec.new<AncestorContext>()
     ancestors.push(AncestorContext { tag: "html", id: "", classes: "page", attributes: "html class='page'" })
@@ -87,6 +87,8 @@ test "CSS root pseudo-class matches the document element in compound selectors" 
     assert matches_selector("html:root.page", root, [])
     assert matches_selector(":root > main.inside", child, ancestors.view_of())
     assert !matches_selector(":root", child, ancestors.view_of())
+    let rules = parse_stylesheet(".page[title] { display: block } html:root.page { display: none }")
+    assert computed_property_with_ancestors(rules.view_of(), "", root, [], "display").unwrap_or("") == "none"
 }
 
 test "CSS combinator rules participate in specificity and source order" {
