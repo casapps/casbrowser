@@ -589,8 +589,56 @@ pub fn css_outline(document: Document) -> str fails { std.Malformed } {
     let output = std.bytes.Bytes.new()
     let count = 0u64
     append_css_outline(document.nodes.view_of(), mut count, mut output)?
+    let rules = Vec.new<casbrowser.css.Rule>()
+    collect_style_rules(document.nodes.view_of(), mut rules)?
+    let computed = std.bytes.Bytes.new()
+    let computed_count = 0u64
+    append_computed_css_outline(document.nodes.view_of(), rules.view_of(), [], mut computed_count, mut computed)?
+    if computed.len() > 0u64 {
+        output.push_str("Computed supported properties:\n")
+        output.push_bytes(computed.view_of())
+    }
     if output.len() == 0u64 { return "No inline styles or embedded CSS rules" }
     output.to_str()?
+}
+
+fn append_computed_css_outline(
+    nodes: [Node],
+    styles: [casbrowser.css.Rule],
+    ancestors: [casbrowser.css.AncestorContext],
+    mut count: u64,
+    mut output: std.bytes.Bytes,
+) fails { std.Malformed } {
+    for node in nodes {
+        if count >= 1000u64 || output.len() >= 1_000_000u64 { break }
+        match node {
+            Node.Element { tag, attributes, children, .. } => {
+                count = count + 1u64
+                output.push_str("<${tag}>")
+                let has_value = false
+                for property in ["display", "visibility", "color", "background-color", "font-size"] {
+                    if output.len() >= 1_000_000u64 { break }
+                    let value = element_style(tag, attributes, styles, ancestors, property)
+                    match value {
+                        .Some(found) => {
+                            if !has_value { output.push_str(" ") } else { output.push_str("; ") }
+                            if found.len() <= 2048u64 {
+                                output.push_str("${property}: ${found}")
+                            } else {
+                                output.push_str("${property}: [${found.len()} bytes]")
+                            }
+                            has_value = true
+                        },
+                        .None => (),
+                    }
+                }
+                if has_value { output.push_str("\n") }
+                let nested_ancestors = append_ancestor(ancestors, tag, attributes)
+                append_computed_css_outline(children.view_of(), styles, nested_ancestors.view_of(), mut count, mut output)?
+            },
+            _ => (),
+        }
+    }
 }
 
 pub fn links_text(links: [Link]) -> str fails { std.Malformed } {

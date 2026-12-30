@@ -16,10 +16,11 @@ test "DOM outline displays element hierarchy without copying page text" {
 }
 
 test "CSS inspection outline lists embedded selectors and inline declarations" {
-    let document = parse("<style>main p { color: red; }</style><p style='display: block'>Text</p>")
+    let document = parse("<style>main p { color: red; font-size: 12px; }</style><main><p style='display: block'>Text</p></main>")
     let tree = css_outline(document)?
     assert tree.contains("main p")
     assert tree.contains("inline <p>: display: block")
+    assert tree.contains("<p> display: block; color: red; font-size: 12px")
 }
 
 test "incomplete markup is kept as text" {

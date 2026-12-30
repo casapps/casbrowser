@@ -145,8 +145,9 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI. GUI and TUI now expose
-  bounded DOM element outlines and embedded/inline CSS rules; script debugging,
-  computed styles, network/storage panels, and other diagnostics remain.
+  bounded DOM element outlines, embedded/inline CSS rules, and selected
+  computed CSS properties; script debugging, full computed style/layout data,
+  network/storage panels, and other diagnostics remain.
 - [ ] Implement GUI appearance controls and platform-aware Auto mode, then
   validate GUI themes for WCAG 2.2 AA contrast, text scaling, keyboard focus,
   non-color state cues, and reduced motion. The TUI already supports the 12

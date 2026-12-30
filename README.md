@@ -98,8 +98,9 @@ first-party/third-party cookie controls update the selected domain.
 
 Open the current document's DOM and CSS outline with the TUI `d` key or the GUI
 Developer tools button. It lists element nesting, text-node sizes, embedded
-selectors, and inline declarations. Computed styles and JavaScript execution
-state are not available yet.
+selectors, inline declarations, and selected resolved values for display,
+visibility, color, background color, and font size. It does not provide full
+computed styles, layout metrics, or JavaScript execution state yet.
 
 Manage local bookmarks from the CLI:
 
