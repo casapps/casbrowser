@@ -314,7 +314,7 @@ fn tokenize(source: str) -> Vec<Token> {
 }
 
 priv fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64, button_in_scope: bool,
-    anchor_in_scope: bool, heading_in_scope: bool) -> (Vec<Node>, u64) {
+    anchor_in_scope: bool, heading_in_scope: bool, definition_item_in_scope: bool) -> (Vec<Node>, u64) {
     let nodes = Vec.new<Node>()
     let cursor = position
     while cursor < tokens.len() {
@@ -345,6 +345,10 @@ priv fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64
                 if heading_in_scope && is_heading_tag(tag) {
                     return (nodes, cursor)
                 }
+                if definition_item_in_scope &&
+                    (same_name(tag, "dt") || same_name(tag, "dd")) {
+                    return (nodes, cursor)
+                }
                 if !stop_tag.is_empty() && implicitly_closed(stop_tag, tag) {
                     return (nodes, cursor)
                 }
@@ -356,7 +360,8 @@ priv fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64
                     let (children, next) = parse_nodes(tokens, cursor + 1, tag, depth + 1u64,
                         button_in_scope || same_name(tag, "button"),
                         anchor_in_scope || same_name(tag, "a"),
-                        heading_in_scope || is_heading_tag(tag))
+                        heading_in_scope || is_heading_tag(tag),
+                        definition_item_in_scope || same_name(tag, "dt") || same_name(tag, "dd"))
                     nodes.push(Node.Element { tag, attributes: data.clone(), children })
                     cursor = next
                 }
@@ -370,7 +375,7 @@ priv fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64
 
 pub fn parse(source: str) -> Document {
     let tokens = tokenize(source)
-    let (nodes, _) = parse_nodes(tokens, 0, "", 0u64, false, false, false)
+    let (nodes, _) = parse_nodes(tokens, 0, "", 0u64, false, false, false, false)
     Document { nodes }
 }
 
