@@ -893,18 +893,6 @@ All machine-dependent settings MUST be detected at runtime on the target machine
 - Config files store user choices, not auto-detected machine facts
 - Defaults must be sensible for a fresh per-user install
 - Support config file + environment variable + CLI override layering
-- CasBrowser's browser configuration screen is named **Settings** in the GUI,
-  TUI, help, and product documentation. Do not use “Preferences” as the screen
-  name.
-- The browser product's default search provider is Scourli at `https://scour.li`;
-  first run does not prompt. Other providers remain user-selectable.
-- Browser site policy defaults to JavaScript enabled, first-party cookies
-  allowed, and third-party cookies denied. Expose global and per-site controls
-  under **Settings > Site**. A domain rule applies to its exact host and
-  dot-delimited subdomains, never a host that merely ends in the same letters.
-- Keep the 250-domain Tranco seed and its pinned ranking provenance in
-  `data/site-policy-seed.csv` and `docs/site-policy-seed.md`; seed entries must
-  carry the same defaults and must not override user edits.
 - CLI override wins over env; env wins over config; config wins over defaults
 - Secrets must not be stored in world-readable files
 
