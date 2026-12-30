@@ -69,9 +69,6 @@
     "quit_hint": "Appuyez sur l pour les licences ; q pour fermer CasBrowser"
   },
   "search": {
-    "choose_provider": "Choisissez un moteur : 1 DuckDuckGo, 2 SearXNG, 3 Scourli, 4 personnalisé, 5 Google Search (facultatif) :",
-    "searxng_endpoint": "Saisissez l’URL de base de l’instance SearXNG :",
-    "template_endpoint": "Saisissez une URL de recherche HTTP(S) complète avec un seul jeton {query} :",
     "saved": "Moteur de recherche enregistré.",
     "invalid": "Choix ou URL de recherche invalide. Réessayez.",
     "input_required": "La configuration du moteur nécessite une saisie interactive. Lancez CasBrowser dans un terminal."

@@ -72,9 +72,6 @@
     "quit_hint": "اضغط l للتراخيص؛ q لإغلاق CasBrowser"
   },
   "search": {
-    "choose_provider": "اختر محرك بحث: 1 DuckDuckGo، 2 SearXNG، 3 Scourli، 4 مخصص، 5 Google Search (اختياري):",
-    "searxng_endpoint": "أدخل عنوان URL الأساسي لخادم SearXNG:",
-    "template_endpoint": "أدخل عنوان بحث كاملًا HTTP(S) يتضمن رمز {query} مرة واحدة:",
     "saved": "تم حفظ محرك البحث.",
     "invalid": "الخيار أو عنوان البحث غير صالح. حاول مرة أخرى.",
     "input_required": "يتطلب إعداد البحث إدخالًا تفاعليًا. شغّل CasBrowser في طرفية."

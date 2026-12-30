@@ -13,6 +13,9 @@ pub fn preset(provider: str) -> Option<Settings> {
     if id == "google" {
         return .Some(Settings { provider: "google", template: "https://www.google.com/search?q={query}" })
     }
+    if id == "scourli" {
+        return .Some(Settings { provider: "scourli", template: "https://scour.li/search?q={query}&category=general" })
+    }
     .None
 }
 
@@ -29,23 +32,6 @@ pub fn update(path: str, provider: str, template: str) -> bool needs { std.sys.F
     if build_url(settings, "validation")?.is_none() { return false }
     save(path, settings)?
     true
-}
-
-pub fn selection(choice: str, endpoint: str) -> Option<Settings> {
-    let selected = choice.trim()
-    if selected == "1" { return preset("duckduckgo") }
-    if selected == "5" { return preset("google") }
-    if selected == "2" {
-        let base = endpoint.trim()
-        if base.is_empty() { return .None }
-        let normalized = if base.ends_with("/") { base[0..base.len() - 1].clone() } else { base.clone() }
-        return .Some(Settings { provider: "searxng", template: "${normalized}/search?q={query}" })
-    }
-    if selected == "3" || selected == "4" {
-        let provider = if selected == "3" { "scourli" } else { "custom" }
-        return .Some(Settings { provider, template: endpoint.trim() })
-    }
-    .None
 }
 
 fn encode_query(query: str) -> str fails { std.Malformed } {
@@ -133,47 +119,12 @@ pub fn save(path: str, settings: Settings) needs { std.sys.Fs } fails { std.sys.
     std.sys.write_text(path, data)?
 }
 
-fn ask(prompt: str) -> Option<str> needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
-    std.sys.Stdio.write_out(std.bytes.of_str("${prompt}\n"))?
-    let input = std.bytes.Bytes.new()
-    let count = std.sys.Stdio.read_in(mut input)?
-    if count == 0 { return .None }
-    .Some(input.to_str()?.trim())
-}
-
-pub fn configure(path: str, catalog: str) -> Option<Settings> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+pub fn configure(path: str, _catalog: str) -> Option<Settings> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let existing = load(path)?
     if existing.is_some() { return existing }
-    loop {
-        let choice = ask(casbrowser.localization.search_choose_provider(catalog)?)?
-        let Some(choice_value) = choice else { return .None }
-        let endpoint = if choice_value.trim() == "2" {
-            let value = ask(casbrowser.localization.search_searxng_endpoint(catalog)?)?
-            let Some(value) = value else { return .None }
-            value
-        } else if choice_value.trim() == "3" || choice_value.trim() == "4" {
-            let value = ask(casbrowser.localization.search_template_endpoint(catalog)?)?
-            let Some(value) = value else { return .None }
-            value
-        } else {
-            ""
-        }
-        let settings = selection(choice_value, endpoint)
-        let Some(selected) = settings else {
-            std.sys.Stdio.write_out(std.bytes.of_str(casbrowser.localization.search_invalid(catalog)?))?
-            std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
-            continue
-        }
-        if build_url(selected, "validation")?.is_none() {
-            std.sys.Stdio.write_out(std.bytes.of_str(casbrowser.localization.search_invalid(catalog)?))?
-            std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
-            continue
-        }
-        save(path, selected)?
-        std.sys.Stdio.write_out(std.bytes.of_str(casbrowser.localization.search_saved(catalog)?))?
-        std.sys.Stdio.write_out(std.bytes.of_str("\n"))?
-        return .Some(selected)
-    }
+    let selected = preset("scourli")?
+    save(path, selected)?
+    .Some(selected)
 }
 
 test "search queries are encoded as UTF-8 form components" {
@@ -182,22 +133,19 @@ test "search queries are encoded as UTF-8 form components" {
     assert build_url(settings, "café")?.unwrap_or("") == "https://duckduckgo.com/?q=caf%C3%A9"
 }
 
+test "Scourli is the built-in first-run search default" {
+    let settings = preset("scourli") ?? Settings { provider: "", template: "" }
+    assert settings.provider == "scourli"
+    assert settings.template == "https://scour.li/search?q={query}&category=general"
+    assert build_url(settings, "cats & dogs")?.unwrap_or("") == "https://scour.li/search?q=cats+%26+dogs&category=general"
+}
+
 test "custom search templates require one safe HTTP query placeholder" {
     let valid = Settings { provider: "custom", template: "https://search.example/query?term={query}" }
     assert build_url(valid, "two words")?.unwrap_or("") == "https://search.example/query?term=two+words"
     assert build_url(Settings { provider: "custom", template: "file:///tmp/{query}" }, "x")?.is_none()
     assert build_url(Settings { provider: "custom", template: "https://search.example/?q={query}&again={query}" }, "x")?.is_none()
     assert build_url(Settings { provider: "custom", template: "https://user:password@search.example/?q={query}" }, "x")?.is_none()
-}
-
-test "search setup choices produce provider-specific templates" {
-    let selected = selection("2", "https://search.example/") ?? Settings { provider: "", template: "" }
-    assert selected.provider == "searxng"
-    assert selected.template == "https://search.example/search?q={query}"
-    let scourli = selection("3", "https://scourli.example/?q={query}") ?? Settings { provider: "", template: "" }
-    let custom = selection("4", "https://search.example/?q={query}") ?? Settings { provider: "", template: "" }
-    assert scourli.provider == "scourli"
-    assert custom.provider == "custom"
 }
 
 test "search settings accept only supported providers and safe templates" {

@@ -65,11 +65,24 @@ package_name: casbrowser
   sources. Users can raise or lower privacy and blocking strength, adjust
   individual protections, and configure advanced behavior. Core isolation,
   origin enforcement, and safe handling of untrusted content remain in force.
+- **Site settings**: JavaScript is enabled by default and can be disabled
+  globally or for an individual site. First-party cookies are accepted and
+  third-party cookies are denied by default; both can be changed globally or
+  per site. A site rule entered for a registrable domain applies to that domain
+  and its subdomains with a label-boundary match, so `facebook.com` matches
+  `facebook.com` and `*.facebook.com`, but not `notfacebook.com`. Users manage
+  rules in **Settings > Site**, where they can add, edit, and delete rules.
+  Advanced site permissions remain configurable from the same area.
+- **Site compatibility seed**: ship the 250 highest-ranked pay-level domains
+  from the pinned Tranco list recorded in `docs/site-policy-seed.md`. Each seed
+  starts with JavaScript enabled, first-party cookies allowed, and third-party
+  cookies denied. Seeds express the defaults explicitly; they are not an
+  exception list that overrides user choices.
 - **Search providers**: DuckDuckGo, self-hosted SearXNG, Scourli, and custom
-  user-managed search providers, including self-hosted endpoints. Users choose
-  a provider during first run or in settings. Google Search may be selected by
-  the user, but no Google account or proprietary search API is a browser
-  dependency.
+  user-managed search providers, including self-hosted endpoints. Scourli at
+  `https://scour.li` is the default, with no first-run prompt; users can choose
+  another provider in Settings. Google Search may be selected by the user, but
+  no Google account or proprietary search API is a browser dependency.
 - **DNS**: Cloudflare DNS over HTTPS is the default resolver. Users can switch
   to Quad9, Google Public DNS, or a custom resolver. Include selectable
   profiles for the CasjaysDev Pi-hole at `casjay.nl` (`23.238.70.236`,
@@ -131,9 +144,12 @@ package_name: casbrowser
   palettes → adjust text scale and accessibility preferences.
 - Save and organize bookmarks locally → optionally configure sync with a
   compatible self-hosted service such as Linkwarden.
-- First run → choose DuckDuckGo, a SearXNG or Scourli instance, another
-  self-hosted search endpoint, or a custom provider → use it for address-bar
-  searches.
+- First run → use Scourli for address-bar searches → optionally change the
+  provider in Settings to DuckDuckGo, a SearXNG instance, another self-hosted
+  endpoint, Google Search, or a custom provider.
+- Open Settings > Site → review a seeded domain rule or add, edit, and delete a
+  site rule → apply JavaScript and cookie behavior to that domain and its
+  subdomains.
 - Start a download or open a magnet link → review destination and requested
   actions → monitor, pause, resume, or cancel the transfer.
 - Configure a network profile or a site-specific rule → see the active route
@@ -169,6 +185,11 @@ package_name: casbrowser
   site operation while retaining core browser security protections. Users can
   tune protection strength and individual controls in settings; advanced users
   can configure all available privacy, blocking, and site-compatibility rules.
+- The browser settings surface is named **Settings** in the GUI, TUI, help, and
+  documentation. JavaScript starts enabled; first-party cookies start allowed;
+  third-party cookies start denied. Global and per-site controls use these
+  same defaults, and a domain rule matches only the exact host or a
+  dot-delimited subdomain. The Tranco seed list does not change these defaults.
 - Bookmark storage works locally without setup. Remote bookmark synchronization
   is optional and user-configured, with self-hosted services such as Linkwarden
   as an intended integration target.

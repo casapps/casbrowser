@@ -115,13 +115,21 @@ must precede shipping codec, DRM, and VPN integrations.
   profiles and sessions.
 - [ ] Implement compatibility-first privacy and blocking defaults, core browser
   security protections, per-site controls, adjustable protection strength, and
-  safe filter-list management without extension loading.
+  safe filter-list management without extension loading. The intended defaults
+  are JavaScript enabled, first-party cookies allowed, and third-party cookies
+  denied. `data/site-policy-seed.csv` records the top 250 Tranco domains with
+  those values and exact-domain-plus-subdomain scope, but it is not connected
+  to runtime policy enforcement or a Settings page yet.
 - [ ] Define and verify default cookie, permission, certificate, and
   site-compatibility behavior so ordinary sites work out of the box while
   advanced users can configure each protection. URL userinfo is rejected at
   fetch and redirect boundaries, direct navigation, page links, bookmarks, and
   search templates; redirect downgrade and loop limits are enforced. Cookie,
   permission, certificate, and broader site-compatibility behavior remains.
+  Implement global JavaScript and cookie controls plus add/edit/delete site
+  rules under Settings > Site; validate rules against the public suffix list
+  and apply them to the exact domain and its subdomains with label-boundary
+  matching.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI.
@@ -160,8 +168,9 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Add built-in SSO interoperability for authentik, Keycloak, FreeIPA, and
   on-premises Active Directory/domain environments using supported standard
   authentication protocols.
-- [ ] Add GUI/TUI settings for changing the selected search provider and
-  validating custom search templates after first run. Noninteractive CLI
+- [ ] Add GUI/TUI Settings for changing the selected search provider and
+  validating custom search templates after first run. Scourli is now the
+  default and first-run setup no longer prompts; noninteractive CLI provider
   configuration is implemented.
 - [ ] Add Cloudflare DNS over HTTPS as the default and selectable Quad9,
   Google, custom, and CasjaysDev Pi-hole resolver profiles. Add the RedXT

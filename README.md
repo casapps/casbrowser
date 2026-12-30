@@ -38,11 +38,11 @@ build does not yet ship the required Vulkan, `wgpu-native`, Wayland, and X11
 runtime dependencies, so `--ui gui` is not usable in this build. Link
 navigation and browser controls are not implemented in the GUI yet.
 
-On first navigation, CasBrowser asks the user to choose DuckDuckGo, a SearXNG
-instance, a Scourli endpoint, a custom endpoint, or optional Google Search.
-Custom endpoints use one `{query}` marker in a full HTTP(S) URL. Search terms
-can be passed as the positional argument in CLI or TUI mode. Provider settings
-are saved in the per-user `search.json` file.
+Scourli at `https://scour.li` is the default search provider, so first
+navigation does not ask for setup. Custom endpoints use one `{query}` marker
+in a full HTTP(S) URL. Search terms can be passed as the positional argument
+in CLI or TUI mode. Provider settings are saved in the per-user `search.json`
+file; provider changes are currently available through the CLI options below.
 
 Standards-complete HTML parsing, CSS cascade and layout, JavaScript, interactive
 GUI controls, browser storage, site isolation, and the other browser features
@@ -63,8 +63,8 @@ make docker
 
 ## Usage
 
-On the first navigation, choose a provider when prompted. Then fetch a page and
-print its extracted text:
+Scourli is configured as the default provider. Fetch a page and print its
+extracted text:
 
 ```sh
 docker run --rm casbrowser:local https://example.org/
@@ -96,11 +96,13 @@ docker run --rm casbrowser:local --remove-bookmark https://example.org/
 ```
 
 Change the search provider without an interactive prompt. Built-in providers
-include `duckduckgo` and `google`; custom, SearXNG, and Scourli providers
-require an HTTP(S) template containing exactly one `{query}` placeholder:
+include `scourli`, `duckduckgo`, and `google`; custom, SearXNG, and alternate
+Scourli providers require an HTTP(S) template containing exactly one
+`{query}` placeholder:
 
 ```sh
 docker run --rm casbrowser:local --set-search-provider duckduckgo
+docker run --rm casbrowser:local --set-search-provider scourli
 docker run --rm casbrowser:local --set-search-template searxng 'https://search.example/search?q={query}'
 docker run --rm casbrowser:local --set-search-template custom 'https://search.example/?q={query}'
 ```
@@ -177,8 +179,10 @@ Set the `palette` key in `config.json` or use `CASBROWSER_PALETTE`; palettes
 change browser chrome only and do not alter page colors. GUI palette controls
 are not implemented yet.
 Locale selection follows `LC_ALL` and `LANG`; the default locale is English.
-Full browser profiles and settings screens are still being implemented; search
-provider changes are currently available through the CLI options above.
+The planned browser settings surface uses the label **Settings**. Site policy
+controls and the Settings screen are not implemented yet. The site policy
+seed and its ranking provenance are documented in
+[`docs/site-policy-seed.md`](docs/site-policy-seed.md).
 
 ## Development
 

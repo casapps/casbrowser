@@ -69,9 +69,6 @@
     "quit_hint": "Pulsa l para ver las licencias; q para cerrar CasBrowser"
   },
   "search": {
-    "choose_provider": "Elige un buscador: 1 DuckDuckGo, 2 SearXNG, 3 Scourli, 4 personalizado, 5 Google Search (opcional):",
-    "searxng_endpoint": "Introduce la URL base de la instancia SearXNG:",
-    "template_endpoint": "Introduce una URL de búsqueda HTTP(S) completa con un único token {query}:",
     "saved": "Buscador guardado.",
     "invalid": "La opción o URL de búsqueda no es válida. Inténtalo de nuevo.",
     "input_required": "La configuración del buscador necesita entrada interactiva. Inicia CasBrowser en un terminal."

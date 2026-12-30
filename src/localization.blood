@@ -82,9 +82,6 @@ pub fn validate_catalog(catalog: str) -> bool fails { std.json.Bad } {
     let _ = tui.field("bookmark_hint")?.as_str()?
     let _ = tui.field("quit_hint")?.as_str()?
     let search = root.field("search")?
-    let _ = search.field("choose_provider")?.as_str()?
-    let _ = search.field("searxng_endpoint")?.as_str()?
-    let _ = search.field("template_endpoint")?.as_str()?
     let _ = search.field("saved")?.as_str()?
     let _ = search.field("invalid")?.as_str()?
     let _ = search.field("input_required")?.as_str()?
@@ -204,21 +201,6 @@ pub fn tui_link_hint(catalog: str) -> str fails { std.json.Bad } {
 pub fn tui_bookmark_hint(catalog: str) -> str fails { std.json.Bad } {
     let root = std.json.Cursor.new(std.bytes.of_str(catalog))
     root.field("tui")?.field("bookmark_hint")?.as_str()?
-}
-
-pub fn search_choose_provider(catalog: str) -> str fails { std.json.Bad } {
-    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
-    root.field("search")?.field("choose_provider")?.as_str()?
-}
-
-pub fn search_searxng_endpoint(catalog: str) -> str fails { std.json.Bad } {
-    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
-    root.field("search")?.field("searxng_endpoint")?.as_str()?
-}
-
-pub fn search_template_endpoint(catalog: str) -> str fails { std.json.Bad } {
-    let root = std.json.Cursor.new(std.bytes.of_str(catalog))
-    root.field("search")?.field("template_endpoint")?.as_str()?
 }
 
 pub fn search_saved(catalog: str) -> str fails { std.json.Bad } {
