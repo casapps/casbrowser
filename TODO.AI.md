@@ -32,7 +32,9 @@ must precede shipping codec, DRM, and VPN integrations.
   integration remains. `--debug` now writes surface and page-request progress
   to stderr, but rotating application/error logs and a page-request smoke test
   remain. UI mode precedence, Linux per-user path resolution, and
-  position-independent `--help`/`--version` recognition are implemented.
+  position-independent `--help`/`--version` recognition are implemented. AI.md
+  currently names both `terminal.color` and `output.color` for the stored color
+  preference; resolve the spec conflict before changing the config key.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The
