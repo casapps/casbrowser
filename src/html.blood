@@ -523,6 +523,34 @@ pub fn page_content(document: Document) -> PageContent fails { std.Malformed } {
     PageContent { title, text, links }
 }
 
+fn append_outline(nodes: [Node], depth: u64, mut count: u64, mut output: std.bytes.Bytes) {
+    for node in nodes {
+        if count >= 5000u64 { break }
+        count = count + 1u64
+        for _ in 0..depth { output.push_str("  ") }
+        match node {
+            Node.Element { tag, children, .. } => {
+                output.push_str("<")
+                output.push_str(tag)
+                output.push_str(">\n")
+                append_outline(children.view_of(), depth + 1u64, mut count, mut output)
+            },
+            Node.Text { data } => {
+                output.push_str("#text (${data.len()} bytes)\n")
+            },
+            Node.Comment { .. } => output.push_str("#comment\n"),
+            Node.Doctype { .. } => output.push_str("!doctype\n"),
+        }
+    }
+}
+
+pub fn outline(document: Document) -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    let count = 0u64
+    append_outline(document.nodes.view_of(), 0u64, mut count, mut output)
+    output.to_str()?
+}
+
 pub fn links_text(links: [Link]) -> str fails { std.Malformed } {
     let output = std.bytes.Bytes.new()
     for link in links {

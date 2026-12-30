@@ -4,6 +4,7 @@ pub struct Page {
     title: str,
     url: str,
     body: str,
+    dom_outline: str,
     links: Vec<casbrowser.html.Link>,
     license_body: str,
     license_title: str,
@@ -28,6 +29,7 @@ pub struct State {
     title: str,
     url: str,
     body: str,
+    dom_outline: str = "",
     links: Vec<casbrowser.html.Link>,
     license_body: str,
     license_title: str,
@@ -65,6 +67,7 @@ pub struct State {
     show_bookmarks: bool = false,
     show_site_settings: bool = false,
     show_search_settings: bool = false,
+    show_devtools: bool = false,
 }
 
 @derive(Copy)
@@ -86,6 +89,9 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
             v.text("j/c/t edit domain; Ctrl+W save; r next rule; e current site; d delete; p Search; s return")
             v.text("Site domain:")
             tui.text_input(mut v, "site_domain", mut state.site_domain_input, "example.com")
+        } else if state.show_devtools {
+            v.text("Developer tools > DOM", .{ bold: true })
+            v.text("d close; s Settings")
         } else if state.show_licenses {
             v.text(state.license_title, .{ bold: true })
         } else if state.show_bookmarks {
@@ -97,7 +103,9 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
             v.text(state.url, .{ bold: true })
         }
         v.scroll("page", tui.Scroll {}) { mut v =>
-            if state.show_site_settings {
+            if state.show_devtools {
+                v.text_untrusted(state.dom_outline)
+            } else if state.show_site_settings {
                 v.text_untrusted("Global JavaScript: ${casbrowser.site_policy.javascript_name(state.site_settings.global.javascript)}")
                 v.text_untrusted("First-party cookies: ${casbrowser.site_policy.action_name(state.site_settings.global.first_party_cookies)}")
                 v.text_untrusted("Third-party cookies: ${casbrowser.site_policy.action_name(state.site_settings.global.third_party_cookies)}")
@@ -141,6 +149,8 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
         if !state.status.is_empty() { v.text_untrusted(state.status) }
         if state.show_search_settings {
             v.text_untrusted("Search template: ${state.search_template_input.text()}")
+        } else if state.show_devtools {
+            v.text("d close Developer tools", .{ dim: true })
         } else if state.show_site_settings {
             v.text("Settings > Site", .{ dim: true })
         } else if state.show_licenses {
@@ -148,7 +158,7 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
         } else if state.show_bookmarks {
             v.text(state.bookmark_hint, .{ dim: true })
         } else {
-            v.text("${state.link_hint}; s Settings", .{ dim: true })
+            v.text("${state.link_hint}; d Developer tools; s Settings", .{ dim: true })
         }
     }
 }
@@ -188,8 +198,17 @@ fn load_url(mut state: State, target_url: str, record: bool, history_cursor: Opt
             return .Redraw
         },
     }
+    let document = casbrowser.html.parse(response)
+    let outline = try {
+        casbrowser.html.outline(document)?
+    } catch {
+        std.Malformed { .. } => {
+            state.status = state.navigation_failed.clone()
+            return .Redraw
+        },
+    }
     let content = try {
-        casbrowser.html.page_content(casbrowser.html.parse(response))?
+        casbrowser.html.page_content(document)?
     } catch {
         std.Malformed { .. } => {
             state.status = state.navigation_failed.clone()
@@ -199,8 +218,10 @@ fn load_url(mut state: State, target_url: str, record: bool, history_cursor: Opt
     state.url = target_url.clone()
     state.title = if content.title.is_empty() { target_url.clone() } else { content.title }
     state.body = content.text
+    state.dom_outline = outline
     state.links = content.links
     state.show_bookmarks = false
+    state.show_devtools = false
     state.selected_link = 0
     state.status = ""
     if record {
@@ -379,6 +400,13 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
         state.status = ""
         return .Redraw
     }
+    if !state.show_site_settings && !state.show_search_settings && tui.matches_chord(tui.chord('d', 0), event) {
+        state.show_devtools = !state.show_devtools
+        state.show_licenses = false
+        state.show_bookmarks = false
+        state.status = ""
+        return .Redraw
+    }
     if state.show_site_settings {
         if tui.matches_chord(tui.chord('p', 0), event) {
             state.show_search_settings = true
@@ -527,6 +555,7 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
             title: page.title.clone(),
             url: page.url.clone(),
             body: page.body.clone(),
+            dom_outline: page.dom_outline,
             links: page.links,
             license_body: page.license_body.clone(),
             license_title: page.license_title.clone(),

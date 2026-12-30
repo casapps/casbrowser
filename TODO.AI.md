@@ -144,7 +144,9 @@ must precede shipping codec, DRM, and VPN integrations.
   against the packaged PSL, and can save a site rule with Ctrl+W.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
-  accessibility diagnostics across GUI and TUI.
+  accessibility diagnostics across GUI and TUI. GUI and TUI now expose a
+  bounded DOM element outline with text-node sizes; CSS inspection, script
+  debugging, network/storage panels, and other diagnostics remain.
 - [ ] Implement GUI appearance controls and platform-aware Auto mode, then
   validate GUI themes for WCAG 2.2 AA contrast, text scaling, keyboard focus,
   non-color state cues, and reduced motion. The TUI already supports the 12

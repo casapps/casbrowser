@@ -5,6 +5,16 @@ test "HTML tokenizer extracts text and ignores markup and comments" {
     assert text_content(document)? == "Hello 世界"
 }
 
+test "DOM outline displays element hierarchy without copying page text" {
+    let document = parse("<main><section><p>Private page text</p></section></main>")
+    let tree = outline(document)?
+    assert tree.contains("<main>")
+    assert tree.contains("  <section>")
+    assert tree.contains("    <p>")
+    assert tree.contains("#text (17 bytes)")
+    assert !tree.contains("Private page text")
+}
+
 test "incomplete markup is kept as text" {
     let document = parse("Before <section")
     assert text_content(document)? == "Before <section"

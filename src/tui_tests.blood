@@ -83,6 +83,27 @@ test "TUI Search settings show Scourli and editable template guidance" {
     assert app.contains("Ctrl+1 Scourli")
 }
 
+test "TUI Developer tools show the shared DOM outline" {
+    let state = State {
+        title: "Example Domain",
+        url: "https://example.org/",
+        body: "Example Domain",
+        dom_outline: "<html>\n  <body>\n    <p>\n      #text (12 bytes)\n",
+        links: Vec.new<casbrowser.html.Link>(),
+        license_body: "",
+        license_title: "Open Source Licenses",
+        quit_hint: "Press q to quit CasBrowser",
+        link_hint: "n next; o open; s Settings; q quit",
+        navigation_failed: "Could not load the page",
+        show_devtools: true,
+    }
+    let app = tui.TestApp.new<Message>(72, 16)
+    app.draw { mut view => draw(mut state, mut view) }
+    assert app.contains("Developer tools > DOM")
+    assert app.contains("<html>")
+    assert app.contains("#text (12 bytes)")
+}
+
 test "TUI license view renders its document in the scrollable page pane" {
     let state = State {
         title: "Open Source Licenses",

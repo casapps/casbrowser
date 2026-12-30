@@ -4,6 +4,7 @@ pub struct Page {
     pub title: str,
     pub url: str,
     pub body: str,
+    pub dom_outline: str,
     pub links: Vec<casbrowser.html.Link>,
     pub theme: ui.tokens.Theme,
     pub navigation_failed: str,
@@ -20,6 +21,7 @@ struct State {
     title: str,
     url: str,
     body: str,
+    dom_outline: str = "",
     links: Vec<casbrowser.html.Link>,
     history: casbrowser.navigation.History,
     navigation_failed: str,
@@ -42,6 +44,7 @@ struct State {
     status: str,
     loading: bool,
     search_settings_open: bool = false,
+    devtools_open: bool = false,
 }
 
 @derive(Copy)
@@ -73,6 +76,7 @@ enum Message {
     SelectSearchProvider { provider: str },
     SearchTemplateChange { change: ui.FieldChange },
     SaveSearchSettings,
+    ToggleDeveloperTools,
 }
 
 fn cookie_action_label(action: casbrowser.site_policy.CookieAction) -> str {
@@ -239,9 +243,16 @@ fn draw(state: State, mut view: ui.View<Message>) {
             view.row("browser_heading", ui.Box { gap: 8.0 }) { mut view =>
                 view.text("title", state.title, ui.StyleId.none())
                 view.button("open_settings", "Settings", Message.OpenSettings)
+                view.button("developer_tools", "Developer tools", Message.ToggleDeveloperTools)
             }
             view.text("url", state.url, ui.StyleId.none())
-            if !state.loading {
+            if state.devtools_open {
+                view.row("devtools_heading", ui.Box { gap: 8.0 }) { mut view =>
+                    view.text("devtools_title", "Developer tools > DOM", ui.StyleId.none())
+                    view.button("devtools_close", "Close developer tools", Message.ToggleDeveloperTools)
+                }
+                view.text("dom_outline", state.dom_outline, ui.StyleId.none())
+            } else if !state.loading {
                 view.row("history", ui.Box { gap: 8.0 }) { mut view =>
                     if casbrowser.navigation.back_target(state.history).is_some() {
                         view.button("back", state.back_label, Message.Back)
@@ -251,8 +262,8 @@ fn draw(state: State, mut view: ui.View<Message>) {
                     }
                 }
             }
-            view.text("content", state.body, ui.StyleId.none())
-            if !state.loading {
+            if !state.devtools_open { view.text("content", state.body, ui.StyleId.none()) }
+            if !state.loading && !state.devtools_open {
                 for index in 0..state.links.len() {
                     let Some(link) = state.links.get_view(index) else { continue }
                     view.button("link-${index}", "${link.label} — ${link.href}", Message.OpenLink { href: link.href.clone() })
@@ -305,8 +316,18 @@ fn finish_navigation(mut state: State, move url: str, history_move: HistoryMove)
             return
         },
     }
+    let document = casbrowser.html.parse(response)
+    let outline = try {
+        casbrowser.html.outline(document)?
+    } catch {
+        std.Malformed { .. } => {
+            state.loading = false
+            state.status = state.navigation_failed.clone()
+            return
+        },
+    }
     let content = try {
-        casbrowser.html.page_content(casbrowser.html.parse(response))?
+        casbrowser.html.page_content(document)?
     } catch {
         std.Malformed { .. } => {
             state.loading = false
@@ -332,7 +353,9 @@ fn finish_navigation(mut state: State, move url: str, history_move: HistoryMove)
     state.url = url
     state.title = if content.title.is_empty() { state.url.clone() } else { content.title }
     state.body = content.text
+    state.dom_outline = outline
     state.links = content.links
+    state.devtools_open = false
     state.loading = false
     state.status = ""
 }
@@ -459,6 +482,7 @@ fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) n
         },
         .SearchTemplateChange { change } => { let _ = state.search_template_input.apply_change(change) },
         .SaveSearchSettings => save_search_settings(mut state),
+        .ToggleDeveloperTools => state.devtools_open = !state.devtools_open,
     }
 }
 
@@ -486,6 +510,7 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.s
         title: page.title,
         url: page.url,
         body: page.body,
+        dom_outline: page.dom_outline,
         links: page.links,
         history,
         navigation_failed: page.navigation_failed,
@@ -521,6 +546,7 @@ test "GUI page state preserves shared engine output" {
         title: "Example",
         url: "https://example.org/",
         body: "Visible text",
+        dom_outline: "<html>\n  <body>\n",
         links: Vec.new<casbrowser.html.Link>(),
         theme: ui.tokens.Theme.Light,
         site_settings_path: "/test/config/sites.csv",
@@ -543,6 +569,7 @@ test "GUI navigation displays loading state and ignores repeated activation" {
         title: "Example",
         url: "https://example.org/",
         body: "Visible text",
+        dom_outline: "<html>\n  <body>\n",
         links: Vec.new<casbrowser.html.Link>(),
         history: casbrowser.navigation.navigate(
             casbrowser.navigation.new(),
