@@ -179,10 +179,11 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Add built-in SSO interoperability for authentik, Keycloak, FreeIPA, and
   on-premises Active Directory/domain environments using supported standard
   authentication protocols.
-- [ ] Add GUI/TUI Settings for changing the selected search provider and
-  validating custom search templates after first run. Scourli is now the
-  default and first-run setup no longer prompts; noninteractive CLI provider
-  configuration is implemented.
+- [x] Add GUI/TUI Settings for changing the selected search provider and
+  validating custom search templates after first run. GUI Settings > Search
+  and the TUI Search screen support Scourli, DuckDuckGo, Google, SearXNG, and
+  custom templates. Scourli remains the default; settings share the per-user
+  `search.json` file with CLI provider configuration.
 - [ ] Add Cloudflare DNS over HTTPS as the default and selectable Quad9,
   Google, custom, and CasjaysDev Pi-hole resolver profiles. Add the RedXT
   profile only after its DNS endpoint is deployed and verified.

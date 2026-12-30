@@ -19,6 +19,7 @@ pub struct Page {
     site_settings_path: str,
     site_seed_path: str,
     site_suffix_path: str,
+    search_settings_path: str,
     theme: ui.tokens.Theme,
     palette: str,
 }
@@ -43,6 +44,12 @@ pub struct State {
     site_settings_path: str = "",
     site_seed_path: str = "",
     site_suffixes: str = "",
+    search_settings_path: str = "",
+    search_settings: casbrowser.search.Settings = casbrowser.search.Settings {
+        provider: "scourli",
+        template: "https://scour.li/search?q={query}&category=general",
+    },
+    search_template_input: tui.TextInputState = tui.TextInputState.single_line(),
     site_settings: casbrowser.site_policy.SiteSettings = casbrowser.site_policy.SiteSettings {
         global: casbrowser.site_policy.defaults(),
         rules: Vec.new<casbrowser.site_policy.Rule>(),
@@ -56,6 +63,7 @@ pub struct State {
     show_licenses: bool = false,
     show_bookmarks: bool = false,
     show_site_settings: bool = false,
+    show_search_settings: bool = false,
 }
 
 @derive(Copy)
@@ -63,12 +71,18 @@ enum Message {
     Noop,
 }
 
-fn draw(state: State, mut view: tui.View<Message>) {
+fn draw(mut state: State, mut view: tui.View<Message>) {
     view.col(tui.Box { padding: .all(1) }) { mut v =>
-        if state.show_site_settings {
+        if state.show_search_settings {
+            v.text("Settings > Search", .{ bold: true })
+            v.text("Provider: ${state.search_settings.provider}")
+            v.text("Edit a custom HTTP or HTTPS template with one {query} placeholder.")
+            tui.text_input(mut v, "search_template", mut state.search_template_input, "https://search.example/search?q={query}")
+            v.text("Ctrl+1 Scourli; Ctrl+2 DuckDuckGo; Ctrl+3 Google; Ctrl+4 SearXNG; Ctrl+5 Custom; Ctrl+W save; Ctrl+P Site")
+        } else if state.show_site_settings {
             v.text("Settings > Site", .{ bold: true })
             v.text("1 global JavaScript; 2 first-party cookies; 3 third-party cookies")
-            v.text("j/c/t change selected site; r next saved rule; e current site; d delete; s return")
+            v.text("j/c/t change selected site; r next saved rule; e current site; d delete; p Search; s return")
         } else if state.show_licenses {
             v.text(state.license_title, .{ bold: true })
         } else if state.show_bookmarks {
@@ -119,7 +133,9 @@ fn draw(state: State, mut view: tui.View<Message>) {
             }
         }
         if !state.status.is_empty() { v.text_untrusted(state.status) }
-        if state.show_site_settings {
+        if state.show_search_settings {
+            v.text_untrusted("Search template: ${state.search_template_input.text()}")
+        } else if state.show_site_settings {
             v.text("Settings > Site", .{ dim: true })
         } else if state.show_licenses {
             v.text(state.quit_hint, .{ dim: true })
@@ -281,14 +297,77 @@ fn move_history(mut state: State, backward: bool) -> tui.Action needs { http.Cli
 
 fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action needs { http.Client, std.sys.Fs } {
     if tui.matches_chord(tui.chord('q', 0), event) { return .Quit }
+    if state.show_search_settings {
+        if tui.matches_chord(tui.chord('p', 0), event) {
+            state.show_search_settings = false
+            state.show_site_settings = true
+            state.status = ""
+            return .Redraw
+        }
+        if tui.matches_chord(tui.chord('1', terminal.MOD_CTRL), event) {
+            state.search_settings = casbrowser.search.preset("scourli") ?? state.search_settings
+            state.search_template_input.set_text(state.search_settings.template.clone())
+            return .Redraw
+        } else if tui.matches_chord(tui.chord('2', terminal.MOD_CTRL), event) {
+            state.search_settings = casbrowser.search.preset("duckduckgo") ?? state.search_settings
+            state.search_template_input.set_text(state.search_settings.template.clone())
+            return .Redraw
+        } else if tui.matches_chord(tui.chord('3', terminal.MOD_CTRL), event) {
+            state.search_settings = casbrowser.search.preset("google") ?? state.search_settings
+            state.search_template_input.set_text(state.search_settings.template.clone())
+            return .Redraw
+        } else if tui.matches_chord(tui.chord('4', terminal.MOD_CTRL), event) {
+            state.search_settings = casbrowser.search.Settings { provider: "searxng", template: "" }
+            state.search_template_input.set_text("")
+            return .Redraw
+        } else if tui.matches_chord(tui.chord('5', terminal.MOD_CTRL), event) {
+            state.search_settings = casbrowser.search.Settings { provider: "custom", template: "" }
+            state.search_template_input.set_text("")
+            return .Redraw
+        }
+        if tui.matches_chord(tui.chord('w', terminal.MOD_CTRL), event) {
+            let candidate = casbrowser.search.candidate(state.search_settings.provider, state.search_template_input.text())
+            let selected: Option<casbrowser.search.Settings> = if candidate.is_some() {
+                candidate
+            } else {
+                let preset = casbrowser.search.preset(state.search_settings.provider)
+                match preset {
+                    .Some(default) => if default.template == state.search_template_input.text() { Option.Some(default) } else { Option.None },
+                    .None => Option.None,
+                }
+            }
+            let Some(settings) = selected else {
+                state.status = "Enter one safe HTTP or HTTPS template with {query}"
+                return .Redraw
+            }
+            let saved = try {
+                casbrowser.search.save(state.search_settings_path, settings)?
+                true
+            } catch {
+                std.sys.IoError { .. } => false,
+                std.Malformed { .. } => false,
+            }
+            if saved { state.search_settings = settings }
+            state.status = if saved { "Search settings saved" } else { "Could not save search settings" }
+            return .Redraw
+        }
+        return .None
+    }
     if tui.matches_chord(tui.chord('s', 0), event) {
         state.show_site_settings = !state.show_site_settings
+        state.show_search_settings = false
         state.show_licenses = false
         state.show_bookmarks = false
         state.status = ""
         return .Redraw
     }
     if state.show_site_settings {
+        if tui.matches_chord(tui.chord('p', 0), event) {
+            state.show_search_settings = true
+            state.search_template_input.set_text(state.search_settings.template.clone())
+            state.status = ""
+            return .Redraw
+        }
         if tui.matches_chord(tui.chord('r', 0), event) {
             if state.site_settings.rules.is_empty() {
                 state.status = "No saved site rules"
@@ -400,13 +479,14 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
     .None
 }
 
-pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } fails { std.sys.IoError, std.Malformed } {
+pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
         let config = tui.RunConfig { title: "CasBrowser" }
         let runtime = tui.Runtime.new<Message>(80, 24, page.theme, terminal.caps_from_env(), config)
         let selected_theme = casbrowser.palette.apply(tui.Runtime.theme(runtime), page.palette)
         tui.Runtime.set_theme(mut runtime, selected_theme)
         let site_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path, page.site_suffix_path)?
         let site_suffixes = std.sys.Fs.read_text(page.site_suffix_path)?
+        let search_settings = casbrowser.search.load(page.search_settings_path)?.unwrap_or(casbrowser.search.preset("scourli") ?? casbrowser.search.Settings { provider: "scourli", template: "https://scour.li/search?q={query}&category=general" })
         let wake = terminal.WakeChannel.open()
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Message>(16)
@@ -429,6 +509,9 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
             bookmarks_already_saved: page.bookmarks_already_saved.clone(),
             site_settings_path: page.site_settings_path.clone(),
             site_seed_path: page.site_seed_path.clone(),
+            search_settings_path: page.search_settings_path.clone(),
+            search_settings: search_settings.clone(),
+            search_template_input: tui.TextInputState.single_line().with_text(search_settings.template.clone()),
             site_suffixes,
             site_settings,
             history: {
@@ -443,7 +526,7 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
             config,
             wake,
             inbox,
-            { mut s, mut v => draw(s, mut v) },
+            { mut s, mut v => draw(mut s, mut v) },
             { mut s, move msg => update(s, msg) },
             { mut s, event, bytes => on_event(mut s, event, bytes) },
         )

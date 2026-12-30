@@ -35,6 +35,13 @@ fn site_settings_file_path() -> str needs { std.sys.Env } {
     }
 }
 
+fn search_settings_file_path() -> str needs { std.sys.Env } {
+    match paths.current() {
+        .Some(app_paths) => "${app_paths.config_dir}/search.json",
+        .None => "",
+    }
+}
+
 fn site_seed_file_path() -> str needs { std.sys.Env } {
     let configured = runtime_mode.environment("CASBROWSER_DATA_DIR")
     if !configured.trim().is_empty() { return "${configured}/site-policy-seed.csv" }
@@ -297,6 +304,7 @@ pub fn main() -> u8 {
                     site_settings_path: site_settings_file_path(),
                     site_seed_path: site_seed_file_path(),
                     site_suffix_path: site_suffix_file_path(),
+                    search_settings_path: search_settings_file_path(),
                     theme: config.ui_theme()?,
                     palette: config.ui_palette()?,
                 })?
@@ -449,6 +457,7 @@ pub fn main() -> u8 {
                 site_settings_path: site_settings_file_path(),
                 site_seed_path: site_seed_file_path(),
                 site_suffix_path: site_suffix_file_path(),
+                search_settings_path: search_settings_file_path(),
                 theme: config.ui_theme()?,
                 palette: config.ui_palette()?,
             })?
@@ -467,6 +476,7 @@ pub fn main() -> u8 {
                 site_settings_path: site_settings_file_path(),
                 site_seed_path: site_seed_file_path(),
                 site_suffix_path: site_suffix_file_path(),
+                search_settings_path: search_settings_file_path(),
             })?
         }
         std.sys.Stdio.write_out(content.text)?

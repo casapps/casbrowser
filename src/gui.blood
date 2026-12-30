@@ -13,6 +13,7 @@ pub struct Page {
     pub site_settings_path: str,
     pub site_seed_path: str,
     pub site_suffix_path: str,
+    pub search_settings_path: str,
 }
 
 struct State {
@@ -28,12 +29,19 @@ struct State {
     site_settings_path: str,
     site_seed_path: str,
     site_suffixes: str,
+    search_settings_path: str = "",
+    search_settings: casbrowser.search.Settings = casbrowser.search.Settings {
+        provider: "scourli",
+        template: "https://scour.li/search?q={query}&category=general",
+    },
+    search_template_input: ui.TextField = ui.TextField {},
     site_settings: casbrowser.site_policy.SiteSettings,
     site_domain_input: ui.TextField,
     site_draft: casbrowser.site_policy.Policy,
     settings_open: bool,
     status: str,
     loading: bool,
+    search_settings_open: bool = false,
 }
 
 @derive(Copy)
@@ -49,6 +57,8 @@ enum Message {
     Forward,
     Load { url: str, history_move: HistoryMove },
     OpenSettings,
+    OpenSiteSettings,
+    OpenSearchSettings,
     CloseSettings,
     ToggleGlobalJavaScript,
     ToggleGlobalFirstPartyCookies,
@@ -60,6 +70,9 @@ enum Message {
     SaveSiteRule,
     EditSiteRule { domain: str, policy: casbrowser.site_policy.Policy },
     DeleteSiteRule { domain: str },
+    SelectSearchProvider { provider: str },
+    SearchTemplateChange { change: ui.FieldChange },
+    SaveSearchSettings,
 }
 
 fn cookie_action_label(action: casbrowser.site_policy.CookieAction) -> str {
@@ -99,10 +112,49 @@ fn save_site_settings(mut state: State, settings: casbrowser.site_policy.SiteSet
     }
 }
 
+fn save_search_settings(mut state: State) needs { std.sys.Fs } {
+    let settings = casbrowser.search.candidate(state.search_settings.provider, state.search_template_input.value)
+    let selected: Option<casbrowser.search.Settings> = if settings.is_some() {
+        settings
+    } else {
+        let preset = casbrowser.search.preset(state.search_settings.provider)
+        match preset {
+            .Some(default) => if default.template == state.search_template_input.value {
+                .Some(default)
+            } else {
+                .None
+            },
+            .None => .None,
+        }
+    }
+    match selected {
+        .Some(valid) => {
+            let saved: bool = try {
+                if casbrowser.search.build_url(valid.clone(), "validation")?.is_none() { false } else {
+                    casbrowser.search.save(state.search_settings_path, valid.clone())?
+                    true
+                }
+            } catch {
+                std.sys.IoError { .. } => false,
+                std.Malformed { .. } => false,
+            }
+            if saved {
+                state.search_settings = valid.clone()
+                state.search_template_input = ui.TextField { value: valid.template.clone() }
+                state.status = "Search settings saved."
+            } else {
+                state.status = "Enter a safe HTTP or HTTPS template with one {query} placeholder."
+            }
+        },
+        .None => state.status = "Choose a supported provider and enter one valid {query} template."
+    }
+}
+
 fn draw_site_settings(state: State, mut view: ui.View<Message>) {
     view.row("settings_heading", ui.Box { gap: 12.0 }) { mut view =>
         view.text("settings_title", "Settings", ui.StyleId.none())
         view.text("settings_section", "Site", ui.StyleId.none())
+        view.button("search_settings_open", "Search settings", Message.OpenSearchSettings)
         view.button("settings_close", "Back to page", Message.CloseSettings)
     }
     view.text("site_defaults_help", "These global rules apply unless a site-specific rule overrides them.", ui.StyleId.none())
@@ -155,10 +207,34 @@ fn draw_site_settings(state: State, mut view: ui.View<Message>) {
     }
 }
 
+fn draw_search_settings(state: State, mut view: ui.View<Message>) {
+    view.row("settings_heading", ui.Box { gap: 12.0 }) { mut view =>
+        view.text("settings_title", "Settings", ui.StyleId.none())
+        view.text("settings_section", "Search", ui.StyleId.none())
+        view.button("site_settings_open", "Site settings", Message.OpenSiteSettings)
+        view.button("settings_close", "Back to page", Message.CloseSettings)
+    }
+    view.text("search_provider_label", "Search provider: ${state.search_settings.provider}", ui.StyleId.none())
+    view.row("search_provider_choices", ui.Box { gap: 8.0 }) { mut view =>
+        view.button("search_scourli", "Scourli", Message.SelectSearchProvider { provider: "scourli" })
+        view.button("search_duckduckgo", "DuckDuckGo", Message.SelectSearchProvider { provider: "duckduckgo" })
+        view.button("search_google", "Google Search", Message.SelectSearchProvider { provider: "google" })
+        view.button("search_searxng", "SearXNG", Message.SelectSearchProvider { provider: "searxng" })
+        view.button("search_custom", "Custom", Message.SelectSearchProvider { provider: "custom" })
+    }
+    view.text("search_template_help", "The template must be an HTTP or HTTPS URL with exactly one {query} placeholder.", ui.StyleId.none())
+    view.text_field("search_template", "Search URL template", state.search_template_input, ui.FieldSpec {}, |move change| Message.SearchTemplateChange { change })
+    view.button("search_settings_save", "Save search settings", Message.SaveSearchSettings)
+}
+
 fn draw(state: State, mut view: ui.View<Message>) {
     view.col("page", ui.Box { gap: 12.0 }) { mut view =>
         if state.settings_open {
-            draw_site_settings(state, mut view)
+            if state.search_settings_open {
+                draw_search_settings(state, mut view)
+            } else {
+                draw_site_settings(state, mut view)
+            }
         } else {
             view.row("browser_heading", ui.Box { gap: 8.0 }) { mut view =>
                 view.text("title", state.title, ui.StyleId.none())
@@ -287,10 +363,23 @@ fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) n
         .Load { url, history_move } => finish_navigation(mut state, move url, history_move),
         .OpenSettings => {
             state.settings_open = true
+            state.search_settings_open = false
+            state.status = ""
+        },
+        .OpenSiteSettings => {
+            state.settings_open = true
+            state.search_settings_open = false
+            state.status = ""
+        },
+        .OpenSearchSettings => {
+            state.settings_open = true
+            state.search_settings_open = true
+            state.search_template_input = ui.TextField { value: state.search_settings.template.clone() }
             state.status = ""
         },
         .CloseSettings => {
             state.settings_open = false
+            state.search_settings_open = false
             state.status = ""
         },
         .ToggleGlobalJavaScript => {
@@ -360,6 +449,16 @@ fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) n
                 .None => state.status = "That domain rule could not be removed."
             }
         },
+        .SelectSearchProvider { provider } => {
+            match casbrowser.search.preset(provider) {
+                .Some(preset) => state.search_settings = preset,
+                .None => state.search_settings = casbrowser.search.Settings { provider, template: "" },
+            }
+            state.search_template_input = ui.TextField { value: state.search_settings.template.clone() }
+            state.status = ""
+        },
+        .SearchTemplateChange { change } => { let _ = state.search_template_input.apply_change(change) },
+        .SaveSearchSettings => save_search_settings(mut state),
     }
 }
 
@@ -368,7 +467,7 @@ fn on_window(mut state: State, move message: Message, move commands: ui.Cmds<Mes
     commands
 }
 
-pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.sys.Fs } fails { std.Malformed, std.sys.IoError } {
+pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.sys.Fs } fails { std.Malformed, std.sys.IoError, std.json.Bad } {
     let history = casbrowser.navigation.navigate(casbrowser.navigation.new(), std.url.parse(page.url)?)
     let width = 1000.0
     let height = 720.0
@@ -378,6 +477,11 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.s
     let scene = ui.Scene.new<Message>(width, height)
     let loaded_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path, page.site_suffix_path)?
     let site_suffixes = std.sys.Fs.read_text(page.site_suffix_path)?
+    let loaded_search = casbrowser.search.load(page.search_settings_path)?
+    let search_settings = loaded_search.unwrap_or(casbrowser.search.preset("scourli") ?? casbrowser.search.Settings {
+        provider: "scourli",
+        template: "https://scour.li/search?q={query}&category=general",
+    })
     let state = State {
         title: page.title,
         url: page.url,
@@ -391,6 +495,9 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.s
         site_settings_path: page.site_settings_path,
         site_seed_path: page.site_seed_path,
         site_suffixes,
+        search_settings_path: page.search_settings_path,
+        search_template_input: ui.TextField { value: search_settings.template.clone() },
+        search_settings,
         site_settings: loaded_settings,
         site_domain_input: ui.TextField {},
         site_draft: casbrowser.site_policy.defaults(),
@@ -419,6 +526,7 @@ test "GUI page state preserves shared engine output" {
         site_settings_path: "/test/config/sites.csv",
         site_seed_path: "/test/data/site-policy-seed.csv",
         site_suffix_path: "/test/data/public_suffix_list.dat",
+        search_settings_path: "/test/config/search.json",
         navigation_failed: "Could not load page",
         loading_label: "Loading…",
         back_label: "Back",
@@ -464,4 +572,9 @@ test "GUI navigation displays loading state and ignores repeated activation" {
     assert commands.len() == 1u64
     start_navigation(mut state, "https://example.org/again", HistoryMove.New, mut commands)
     assert commands.len() == 1u64
+    state.settings_open = true
+    state.search_settings_open = true
+    assert state.settings_open
+    assert state.search_settings_open
+    assert state.search_settings.provider == "scourli"
 }

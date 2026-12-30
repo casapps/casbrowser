@@ -33,16 +33,20 @@ Startup validates the packaged English, Spanish, French, German, Italian, and
 Arabic locale catalogs.
 
 The native GUI adapter is written against Blood's `ui` and `ui.app` packages
-and displays the same fetched title, text, URL, and links. The current Linux
+and displays the same fetched title, text, URL, and links. Its Settings screens
+include site policy controls and search-provider selection. The current Linux
 build does not yet ship the required Vulkan, `wgpu-native`, Wayland, and X11
-runtime dependencies, so `--ui gui` is not usable in this build. Link
-navigation and browser controls are not implemented in the GUI yet.
+runtime dependencies, so `--ui gui` is not usable in this build. Full browser
+navigation and browser controls are still being implemented.
 
 Scourli at `https://scour.li` is the default search provider, so first
 navigation does not ask for setup. Custom endpoints use one `{query}` marker
 in a full HTTP(S) URL. Search terms can be passed as the positional argument
 in CLI or TUI mode. Provider settings are saved in the per-user `search.json`
-file; provider changes are currently available through the CLI options below.
+file. In the GUI, use Settings > Search; in the TUI, press `s` for Settings >
+Site and `p` for Search. The TUI uses Ctrl+1 through Ctrl+5 to select Scourli,
+DuckDuckGo, Google, SearXNG, or a custom template, then Ctrl+W to save. Search
+templates are validated before saving.
 
 Standards-complete HTML parsing, CSS cascade and layout, JavaScript, interactive
 GUI controls, browser storage, site isolation, and the other browser features
