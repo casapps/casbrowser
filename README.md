@@ -96,9 +96,10 @@ rule; the rule applies to that domain and its subdomains. Use Ctrl+W to save,
 `r` to select a saved rule, and `d` to delete the entered rule. JavaScript and
 first-party/third-party cookie controls update the selected domain.
 
-Open the current document's DOM outline with the TUI `d` key or the GUI
-Developer tools button. The outline lists element nesting and text-node sizes;
-it does not yet expose CSS rules or JavaScript execution state.
+Open the current document's DOM and CSS outline with the TUI `d` key or the GUI
+Developer tools button. It lists element nesting, text-node sizes, embedded
+selectors, and inline declarations. Computed styles and JavaScript execution
+state are not available yet.
 
 Manage local bookmarks from the CLI:
 

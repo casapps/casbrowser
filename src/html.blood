@@ -551,6 +551,48 @@ pub fn outline(document: Document) -> str fails { std.Malformed } {
     output.to_str()?
 }
 
+fn append_css_outline(nodes: [Node], mut count: u64, mut output: std.bytes.Bytes) fails { std.Malformed } {
+    for node in nodes {
+        if count >= 1000u64 || output.len() >= 1_000_000u64 { break }
+        match node {
+            Node.Element { tag, attributes, children, .. } => {
+                count = count + 1u64
+                if same_name(tag, "style") {
+                    let source = collect_raw_text(children.view_of()).to_str()?
+                    for rule in casbrowser.css.parse_stylesheet(source) {
+                        if count >= 1000u64 || output.len() >= 1_000_000u64 { break }
+                        output.push_str("${rule.selector}\n")
+                        count = count + 1u64
+                    }
+                } else {
+                    match attribute(attributes, "style") {
+                        .Some(inline) => {
+                            output.push_str("inline <${tag}>: ")
+                            if inline.len() <= 2048u64 {
+                                output.push_str(inline)
+                            } else {
+                                output.push_str("[${inline.len()} bytes]")
+                            }
+                            output.push_str("\n")
+                        },
+                        .None => (),
+                    }
+                    append_css_outline(children.view_of(), mut count, mut output)?
+                }
+            },
+            _ => (),
+        }
+    }
+}
+
+pub fn css_outline(document: Document) -> str fails { std.Malformed } {
+    let output = std.bytes.Bytes.new()
+    let count = 0u64
+    append_css_outline(document.nodes.view_of(), mut count, mut output)?
+    if output.len() == 0u64 { return "No inline styles or embedded CSS rules" }
+    output.to_str()?
+}
+
 pub fn links_text(links: [Link]) -> str fails { std.Malformed } {
     let output = std.bytes.Bytes.new()
     for link in links {

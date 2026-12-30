@@ -290,6 +290,7 @@ pub fn main() -> u8 {
                     url: localization.tui_licenses_title(catalog)?,
                     body: "",
                     dom_outline: "",
+                    css_outline: "",
                     links: Vec.new<html.Link>(),
                     license_body: text,
                     license_title: localization.tui_licenses_title(catalog)?,
@@ -419,6 +420,7 @@ pub fn main() -> u8 {
         if debug_enabled { std.sys.Stdio.eprintln("debug: page response received") }
         let document = html.parse(body)
         let dom_outline = html.outline(document)?
+        let css_outline = html.css_outline(document)?
         let content = html.page_content(document)?
         let link_text = html.links_text(content.links.view_of())?
         if use_tui {
@@ -446,6 +448,7 @@ pub fn main() -> u8 {
                 url: current_url,
                 body: content.text,
                 dom_outline,
+                css_outline,
                 links: content.links,
                 license_body: license_text,
                 license_title: localization.tui_licenses_title(catalog)?,
@@ -472,6 +475,7 @@ pub fn main() -> u8 {
                 url: current_url,
                 body: content.text,
                 dom_outline,
+                css_outline,
                 links: content.links,
                 theme: config.ui_theme()?,
                 navigation_failed: localization.navigation_failed_message(catalog)?,
