@@ -172,6 +172,10 @@ fn is_heading_tag(name: str) -> bool {
     same_name(name, "h4") || same_name(name, "h5") || same_name(name, "h6")
 }
 
+fn is_table_section_tag(name: str) -> bool {
+    same_name(name, "thead") || same_name(name, "tbody") || same_name(name, "tfoot")
+}
+
 fn implicitly_closed(open_tag: str, incoming_tag: str) -> bool {
     (same_name(open_tag, "p") && is_block_tag(incoming_tag)) ||
     (same_name(open_tag, "li") && same_name(incoming_tag, "li")) ||
@@ -183,8 +187,14 @@ fn implicitly_closed(open_tag: str, incoming_tag: str) -> bool {
         (same_name(incoming_tag, "option") || same_name(incoming_tag, "optgroup"))) ||
     (same_name(open_tag, "optgroup") && same_name(incoming_tag, "optgroup")) ||
     ((same_name(open_tag, "td") || same_name(open_tag, "th")) &&
-        (same_name(incoming_tag, "td") || same_name(incoming_tag, "th"))) ||
-    (same_name(open_tag, "tr") && same_name(incoming_tag, "tr"))
+        (same_name(incoming_tag, "td") || same_name(incoming_tag, "th") ||
+            same_name(incoming_tag, "tr") || is_table_section_tag(incoming_tag) ||
+            same_name(incoming_tag, "table"))) ||
+    (same_name(open_tag, "tr") &&
+        (same_name(incoming_tag, "tr") || is_table_section_tag(incoming_tag) ||
+            same_name(incoming_tag, "table"))) ||
+    (is_table_section_tag(open_tag) &&
+        (is_table_section_tag(incoming_tag) || same_name(incoming_tag, "table")))
 }
 
 fn inline_style(attributes: str) -> str {
