@@ -1,0 +1,212 @@
+namespace casbrowser.javascript
+
+pub const MAX_LEXER_TOKENS: u64 = 100_000u64
+
+@derive(Copy, std.Eq)
+pub enum TokenKind {
+    Identifier,
+    Number,
+    String,
+    Punctuator,
+    Invalid,
+    End,
+}
+
+pub struct Token {
+    pub kind: TokenKind,
+    pub text: str,
+    pub offset: u64,
+}
+
+fn is_space(byte: u8) -> bool {
+    byte == 32u8 || byte == 9u8 || byte == 10u8 || byte == 13u8 || byte == 12u8
+}
+
+fn is_digit(byte: u8) -> bool { byte >= 48u8 && byte <= 57u8 }
+
+fn is_hex_digit(byte: u8) -> bool {
+    is_digit(byte) || (byte >= 65u8 && byte <= 70u8) || (byte >= 97u8 && byte <= 102u8)
+}
+
+fn is_radix_digit(byte: u8, radix: u8) -> bool {
+    if radix == 2u8 { byte == 48u8 || byte == 49u8 }
+    else if radix == 8u8 { byte >= 48u8 && byte <= 55u8 }
+    else if radix == 10u8 { is_digit(byte) }
+    else { is_hex_digit(byte) }
+}
+
+fn is_identifier_start(byte: u8) -> bool {
+    (byte >= 65u8 && byte <= 90u8) || (byte >= 97u8 && byte <= 122u8) || byte == 36u8 || byte == 95u8
+}
+
+fn is_identifier_continue(byte: u8) -> bool {
+    is_identifier_start(byte) || is_digit(byte)
+}
+
+fn starts_with_at(source: str, position: u64, value: str) -> bool {
+    position + value.len() <= source.len() && source[position..position + value.len()] == value
+}
+
+fn scan_digits(source: str, mut position: u64, radix: u8) -> u64 {
+    while position < source.len() {
+        let byte = source.byte(position)
+        if is_radix_digit(byte, radix) || byte == 95u8 {
+            position = position + 1u64
+        } else {
+            break
+        }
+    }
+    position
+}
+
+fn scan_number(source: str, start: u64) -> u64 {
+    let position = start
+    if position + 2u64 <= source.len() && source.byte(position) == 48u8 {
+        let prefix = source.byte(position + 1u64)
+        if prefix == 120u8 || prefix == 88u8 || prefix == 98u8 || prefix == 66u8 || prefix == 111u8 || prefix == 79u8 {
+            let radix = if prefix == 120u8 || prefix == 88u8 { 16u8 } else if prefix == 98u8 || prefix == 66u8 { 2u8 } else { 8u8 }
+            position = position + 2u64
+            position = scan_digits(source, mut position, radix)
+            if position < source.len() && source.byte(position) == 110u8 { position = position + 1u64 }
+            return position
+        }
+    }
+    position = scan_digits(source, mut position, 10u8)
+    if position < source.len() && source.byte(position) == 46u8 {
+        position = position + 1u64
+        position = scan_digits(source, mut position, 10u8)
+    }
+    if position < source.len() && (source.byte(position) == 69u8 || source.byte(position) == 101u8) {
+        position = position + 1u64
+        if position < source.len() && (source.byte(position) == 43u8 || source.byte(position) == 45u8) {
+            position = position + 1u64
+        }
+        position = scan_digits(source, mut position, 10u8)
+    }
+    if position < source.len() && source.byte(position) == 110u8 { position = position + 1u64 }
+    position
+}
+
+fn punctuator_at(source: str, start: u64) -> str {
+    for punctuator in [
+        ">>>=", "===", "!==", "**=", "&&=", "||=", "??=", "...", ">>>", "<<=", ">>=",
+        "=>", "==", "!=", "<=", ">=", "++", "--", "&&", "||", "??", "?.", "**", "+=",
+        "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<", ">>", "&", "|", "^", "!", "~",
+        "?", ":", "=", "<", ">", "+", "-", "*", "/", "%", ".", ",", ";", "(", ")",
+        "[", "]", "{", "}",
+    ] {
+        if starts_with_at(source, start, punctuator) { return punctuator.clone() }
+    }
+    ""
+}
+
+pub fn tokenize(source: str) -> Vec<Token> {
+    let tokens = Vec.new<Token>()
+    let position = 0u64
+    while position < source.len() && tokens.len() < MAX_LEXER_TOKENS {
+        let byte = source.byte(position)
+        if is_space(byte) {
+            position = position + 1u64
+            continue
+        }
+        if byte == 47u8 && position + 1u64 < source.len() && source.byte(position + 1u64) == 47u8 {
+            position = position + 2u64
+            while position < source.len() && source.byte(position) != 10u8 && source.byte(position) != 13u8 {
+                position = position + 1u64
+            }
+            continue
+        }
+        if byte == 47u8 && position + 1u64 < source.len() && source.byte(position + 1u64) == 42u8 {
+            let start = position
+            position = position + 2u64
+            while position + 1u64 < source.len() && !(source.byte(position) == 42u8 && source.byte(position + 1u64) == 47u8) {
+                position = position + 1u64
+            }
+            if position + 1u64 >= source.len() {
+                tokens.push(Token { kind: TokenKind.Invalid, text: source[start..source.len()].clone(), offset: start })
+                position = source.len()
+            } else {
+                position = position + 2u64
+            }
+            continue
+        }
+        let start = position
+        if is_identifier_start(byte) {
+            position = position + 1u64
+            while position < source.len() && is_identifier_continue(source.byte(position)) { position = position + 1u64 }
+            tokens.push(Token { kind: TokenKind.Identifier, text: source[start..position].clone(), offset: start })
+            continue
+        }
+        if is_digit(byte) || (byte == 46u8 && position + 1u64 < source.len() && is_digit(source.byte(position + 1u64))) {
+            position = scan_number(source, start)
+            tokens.push(Token { kind: TokenKind.Number, text: source[start..position].clone(), offset: start })
+            continue
+        }
+        if byte == 34u8 || byte == 39u8 {
+            let quote = byte
+            position = position + 1u64
+            let valid = false
+            while position < source.len() {
+                let current = source.byte(position)
+                if current == quote {
+                    position = position + 1u64
+                    valid = true
+                    break
+                }
+                if current == 10u8 || current == 13u8 { break }
+                if current == 92u8 {
+                    position = position + 1u64
+                    if position >= source.len() || source.byte(position) == 10u8 || source.byte(position) == 13u8 { break }
+                }
+                position = position + 1u64
+            }
+            tokens.push(Token {
+                kind: if valid { TokenKind.String } else { TokenKind.Invalid },
+                text: source[start..position].clone(),
+                offset: start,
+            })
+            continue
+        }
+        let punctuator = punctuator_at(source, start)
+        if !punctuator.is_empty() {
+            position = position + punctuator.len()
+            tokens.push(Token { kind: TokenKind.Punctuator, text: punctuator, offset: start })
+        } else {
+            position = position + 1u64
+            tokens.push(Token { kind: TokenKind.Invalid, text: source[start..position].clone(), offset: start })
+        }
+    }
+    tokens.push(Token { kind: TokenKind.End, text: "", offset: source.len() })
+    tokens
+}
+
+test "JavaScript lexer preserves offsets and skips whitespace and comments" {
+    let tokens = tokenize("  // heading\nconst answer = 42;")
+    assert tokens[0].text == "const"
+    assert tokens[0].offset == 13u64
+    assert tokens[1].text == "answer"
+    assert tokens[2].text == "="
+    assert tokens[3].text == "42"
+    assert tokens[4].text == ";"
+    assert tokens[5].kind == TokenKind.End
+}
+
+test "JavaScript lexer uses longest punctuator matches and scans radix literals" {
+    let tokens = tokenize("a === b => c ??= ... 0xff 0b101 0o17 1.5e+2 3n")
+    assert tokens[1].text == "==="
+    assert tokens[3].text == "=>"
+    assert tokens[5].text == "??="
+    assert tokens[6].text == "..."
+    assert tokens[7].text == "0xff"
+    assert tokens[8].text == "0b101"
+    assert tokens[9].text == "0o17"
+    assert tokens[10].text == "1.5e+2"
+    assert tokens[11].text == "3n"
+}
+
+test "JavaScript lexer marks unterminated strings and block comments invalid" {
+    let string_tokens = tokenize("'unfinished")
+    assert string_tokens[0].kind == TokenKind.Invalid
+    let comment_tokens = tokenize("/* unfinished")
+    assert comment_tokens[0].kind == TokenKind.Invalid
+}

@@ -79,7 +79,11 @@ must precede shipping codec, DRM, and VPN integrations.
   cascade, layout, and painting pipeline remain. Script extraction now records
   inline/external sources, classic/module type, async/defer, nomodule,
   integrity, and crossorigin metadata; DevTools lists script type and loading
-  metadata. No JavaScript is executed yet.
+  metadata. A bounded Blood-owned JavaScript lexer now reports token and invalid
+  token counts for inline classic/module scripts in DevTools. It is not a parser
+  or runtime; external scripts are not fetched or executed, and template strings,
+  regular-expression literals, Unicode identifiers, and full ECMAScript syntax
+  are not implemented.
 - [ ] Define GUI and TUI rendering behavior over the shared engine, including
   terminal input, scrolling, forms, canvas, graphics, and accessibility.
 - [ ] Specify accessible interaction requirements for the full browser UI and

@@ -25,6 +25,14 @@ test "Developer outline lists CSS rules, resolved values, and script metadata" {
     assert tree.contains("classic: /app.js defer")
 }
 
+test "Developer outline reports bounded inline JavaScript lexical counts" {
+    let document = parse("<script>const answer = 42;</script><script type='application/json'>{}</script><script src='/app.js'></script>")
+    let tree = developer_outline(document)?
+    assert tree.contains("classic: inline tokens=5 invalid=0")
+    assert tree.contains("application/json: inline")
+    assert tree.contains("classic: /app.js")
+}
+
 test "incomplete markup is kept as text" {
     let document = parse("Before <section")
     assert text_content(document)? == "Before <section"

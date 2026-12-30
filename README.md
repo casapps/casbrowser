@@ -99,8 +99,10 @@ first-party/third-party cookie controls update the selected domain.
 Open the current document's DOM, CSS, and script outline with the TUI `d` key
 or the GUI Developer tools button. It lists element nesting, text-node sizes,
 embedded selectors, inline declarations, selected resolved CSS values, and
-script type/loading metadata. It does not provide full computed styles, layout
-metrics, or JavaScript execution state yet.
+script type/loading metadata. Inline classic and module scripts also show
+bounded lexical token and invalid-token counts. This does not parse or execute
+JavaScript, fetch external scripts, or provide full computed styles and layout
+metrics.
 
 Manage local bookmarks from the CLI:
 
