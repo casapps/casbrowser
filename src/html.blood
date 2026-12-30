@@ -378,7 +378,7 @@ fn has_list_child(nodes: [Node]) -> bool {
     false
 }
 
-fn collect_text(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibility_hidden: bool, list_mode: ListMode) -> std.bytes.Bytes {
+fn collect_text(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibility_hidden: bool, list_mode: ListMode, ancestors: [casbrowser.css.AncestorContext]) -> std.bytes.Bytes {
     let output = std.bytes.Bytes.new()
     let list_index = 1u64
     for node in nodes {
@@ -388,9 +388,9 @@ fn collect_text(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibili
             },
             Node.Element { tag, children, attributes } => {
                 let item_index = list_index
-                if !element_displayed(tag, attributes, styles) { continue }
+                if !element_displayed(tag, attributes, styles, ancestors) { continue }
                 if same_name(tag, "li") { list_index = list_index + 1 }
-                let visibility_hidden = element_visibility_hidden(tag, attributes, styles, inherited_visibility_hidden)
+                let visibility_hidden = element_visibility_hidden(tag, attributes, styles, inherited_visibility_hidden, ancestors)
                 if same_name(tag, "br") || same_name(tag, "hr") {
                     if !visibility_hidden { output.push_str("\n") }
                 } else if !same_name(tag, "script") && !same_name(tag, "style") && !same_name(tag, "title") {
@@ -408,7 +408,8 @@ fn collect_text(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibili
                         } else {
                             list_mode
                         }
-                        let nested = collect_text(children.view_of(), styles, visibility_hidden, nested_list_mode)
+                        let child_ancestors = append_ancestor(ancestors, tag, attributes)
+                        let nested = collect_text(children.view_of(), styles, visibility_hidden, nested_list_mode, child_ancestors.view_of())
                         let nested_visible = !nested.is_empty()
                         if same_name(tag, "li") && nested_visible && !visibility_hidden {
                             match list_mode {
@@ -430,25 +431,37 @@ fn collect_text(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibili
     output
 }
 
-fn element_style(tag: str, attributes: str, styles: [casbrowser.css.Rule], property: str) -> Option<str> {
+fn append_ancestor(ancestors: [casbrowser.css.AncestorContext], tag: str, attributes: str) -> Vec<casbrowser.css.AncestorContext> {
+    let result = Vec.new<casbrowser.css.AncestorContext>()
+    for ancestor in ancestors { result.push(ancestor.clone()) }
+    result.push(casbrowser.css.AncestorContext {
+        tag: tag.clone(),
+        id: attribute(attributes, "id").unwrap_or(""),
+        classes: attribute(attributes, "class").unwrap_or(""),
+        attributes: attributes.clone(),
+    })
+    result
+}
+
+fn element_style(tag: str, attributes: str, styles: [casbrowser.css.Rule], ancestors: [casbrowser.css.AncestorContext], property: str) -> Option<str> {
     let context = casbrowser.css.MatchContext {
         tag: tag.clone(),
         id: attribute(attributes, "id").unwrap_or(""),
         classes: attribute(attributes, "class").unwrap_or(""),
         attributes: attributes.clone(),
     }
-    casbrowser.css.computed_property(styles, inline_style(attributes), context, property)
+    casbrowser.css.computed_property_with_ancestors(styles, inline_style(attributes), context, ancestors, property)
 }
 
-fn element_displayed(tag: str, attributes: str, styles: [casbrowser.css.Rule]) -> bool {
-    let display = element_style(tag, attributes, styles, "display").unwrap_or("")
+fn element_displayed(tag: str, attributes: str, styles: [casbrowser.css.Rule], ancestors: [casbrowser.css.AncestorContext]) -> bool {
+    let display = element_style(tag, attributes, styles, ancestors, "display").unwrap_or("")
     let hidden = attribute(attributes, "hidden").is_some()
     let aria_hidden = attribute(attributes, "aria-hidden").unwrap_or("")
     !hidden && !same_name(aria_hidden, "true") && !same_name(display, "none")
 }
 
-fn element_visibility_hidden(tag: str, attributes: str, styles: [casbrowser.css.Rule], inherited: bool) -> bool {
-    let visibility = element_style(tag, attributes, styles, "visibility").unwrap_or("")
+fn element_visibility_hidden(tag: str, attributes: str, styles: [casbrowser.css.Rule], inherited: bool, ancestors: [casbrowser.css.AncestorContext]) -> bool {
+    let visibility = element_style(tag, attributes, styles, ancestors, "visibility").unwrap_or("")
     if same_name(visibility, "visible") { return false }
     if same_name(visibility, "hidden") || same_name(visibility, "collapse") { return true }
     inherited
@@ -457,7 +470,7 @@ fn element_visibility_hidden(tag: str, attributes: str, styles: [casbrowser.css.
 pub fn text_content(document: Document) -> str fails { std.Malformed } {
     let styles = Vec.new<casbrowser.css.Rule>()
     collect_style_rules(document.nodes.view_of(), mut styles)?
-    let output = collect_text(document.nodes.view_of(), styles.view_of(), false, ListMode.None)
+    let output = collect_text(document.nodes.view_of(), styles.view_of(), false, ListMode.None, [])
     output.to_str()?.trim()
 }
 
@@ -478,20 +491,21 @@ fn collect_title(nodes: [Node]) -> Option<str> fails { std.Malformed } {
     .None
 }
 
-fn collect_links(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibility_hidden: bool, mut links: Vec<Link>) fails { std.Malformed } {
+fn collect_links(nodes: [Node], styles: [casbrowser.css.Rule], inherited_visibility_hidden: bool, ancestors: [casbrowser.css.AncestorContext], mut links: Vec<Link>) fails { std.Malformed } {
     for node in nodes {
         match node {
             Node.Element { tag, attributes, children } => {
-                if element_displayed(tag, attributes, styles) {
-                    let visibility_hidden = element_visibility_hidden(tag, attributes, styles, inherited_visibility_hidden)
+                if element_displayed(tag, attributes, styles, ancestors) {
+                    let visibility_hidden = element_visibility_hidden(tag, attributes, styles, inherited_visibility_hidden, ancestors)
+                    let child_ancestors = append_ancestor(ancestors, tag, attributes)
                     if same_name(tag, "a") && !visibility_hidden {
                         let href = attribute(attributes, "href").unwrap_or("").trim()
                         if !href.is_empty() {
-                            let label = collect_text(children.view_of(), styles, visibility_hidden, ListMode.None).to_str()?.trim()
+                            let label = collect_text(children.view_of(), styles, visibility_hidden, ListMode.None, child_ancestors.view_of()).to_str()?.trim()
                         links.push(Link { label: if label.is_empty() { href.clone() } else { label }, href })
                         }
                     }
-                    collect_links(children.view_of(), styles, visibility_hidden, mut links)?
+                    collect_links(children.view_of(), styles, visibility_hidden, child_ancestors.view_of(), mut links)?
                 }
             },
             _ => (),
@@ -504,7 +518,7 @@ pub fn page_content(document: Document) -> PageContent fails { std.Malformed } {
     collect_style_rules(document.nodes.view_of(), mut styles)?
     let title = collect_title(document.nodes.view_of())?.unwrap_or("")
     let links = Vec.new<Link>()
-    collect_links(document.nodes.view_of(), styles.view_of(), false, mut links)?
+    collect_links(document.nodes.view_of(), styles.view_of(), false, [], mut links)?
     let text = text_content(document)?.clone()
     PageContent { title, text, links }
 }

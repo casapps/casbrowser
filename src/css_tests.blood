@@ -49,7 +49,32 @@ test "CSS attribute selectors match presence and standard string operators" {
 test "computed CSS follows specificity, source order, and important priority" {
     let rules = parse_stylesheet("p { display: block } .hidden { display: none } #visible { display: block } .hidden { display: block !important }")
     let context = MatchContext { tag: "p", id: "", classes: "hidden", attributes: "p class='hidden'" }
-    assert computed_property(rules.view_of(), "", context, "display").unwrap_or("") == "block"
+    assert computed_property_with_ancestors(rules.view_of(), "", context, [], "display").unwrap_or("") == "block"
     let context = MatchContext { tag: "p", id: "visible", classes: "hidden", attributes: "p id='visible' class='hidden'" }
-    assert computed_property(rules.view_of(), "display: none", context, "display").unwrap_or("") == "block"
+    assert computed_property_with_ancestors(rules.view_of(), "display: none", context, [], "display").unwrap_or("") == "block"
+}
+
+test "CSS descendant and child combinators match ancestor chains" {
+    let ancestors = Vec.new<AncestorContext>()
+    ancestors.push(AncestorContext { tag: "main", id: "root", classes: "layout", attributes: "main id='root' class='layout'" })
+    ancestors.push(AncestorContext { tag: "section", id: "", classes: "card featured", attributes: "section class='card featured'" })
+    let link = MatchContext {
+        tag: "a",
+        id: "read-more",
+        classes: "external",
+        attributes: "a id='read-more' class='external' href='/more'",
+    }
+    assert matches_selector("main .card > a.external[href]", link, ancestors.view_of())
+    assert matches_selector("#root section.card a", link, ancestors.view_of())
+    assert !matches_selector("main > a", link, ancestors.view_of())
+    assert !matches_selector("article .card > a", link, ancestors.view_of())
+}
+
+test "CSS combinator rules participate in specificity and source order" {
+    let rules = parse_stylesheet("main a { display: none } .card a { display: block } main .card > a { display: none }")
+    let ancestors = Vec.new<AncestorContext>()
+    ancestors.push(AncestorContext { tag: "main", id: "", classes: "", attributes: "main" })
+    ancestors.push(AncestorContext { tag: "section", id: "", classes: "card", attributes: "section class='card'" })
+    let link = MatchContext { tag: "a", id: "", classes: "", attributes: "a href='/more'" }
+    assert computed_property_with_ancestors(rules.view_of(), "", link, ancestors.view_of(), "display").unwrap_or("") == "none"
 }

@@ -16,6 +16,13 @@ pub struct MatchContext {
     pub attributes: str,
 }
 
+pub struct AncestorContext {
+    pub tag: str,
+    pub id: str,
+    pub classes: str,
+    pub attributes: str,
+}
+
 struct DeclarationValue {
     value: str,
     important: bool,
@@ -168,6 +175,73 @@ pub fn matches_simple_selector(selector: str, context: MatchContext) -> bool {
     true
 }
 
+fn is_selector_space(byte: u8) -> bool {
+    byte == 32u8 || byte == 9u8 || byte == 10u8 || byte == 13u8 || byte == 12u8
+}
+
+fn last_combinator(selector: str) -> Option<(u64, bool)> {
+    let position = selector.len()
+    let bracket_depth = 0u64
+    let quote = 0u8
+    let whitespace = 0u64
+    let child = 0u64
+    while position > 0u64 {
+        position = position - 1u64
+        let byte = selector.byte(position)
+        if quote != 0u8 {
+            if byte == quote && (position == 0u64 || selector.byte(position - 1u64) != 92u8) { quote = 0u8 }
+            continue
+        }
+        if byte == 34u8 || byte == 39u8 { quote = byte; continue }
+        if byte == 93u8 { bracket_depth = bracket_depth + 1u64; continue }
+        if byte == 91u8 && bracket_depth > 0u64 { bracket_depth = bracket_depth - 1u64; continue }
+        if bracket_depth > 0u64 { continue }
+        if byte == 62u8 { child = position; break }
+        if is_selector_space(byte) { whitespace = position; break }
+    }
+    if child > 0u64 { return .Some((child, true)) }
+    if whitespace > 0u64 {
+        let previous = whitespace
+        while previous > 0u64 && is_selector_space(selector.byte(previous - 1u64)) { previous = previous - 1u64 }
+        if previous > 0u64 && selector.byte(previous - 1u64) == 62u8 { return .Some((previous - 1u64, true)) }
+        return .Some((whitespace, false))
+    }
+    .None
+}
+
+fn context_of(ancestor: AncestorContext) -> MatchContext {
+    MatchContext {
+        tag: ancestor.tag.clone(),
+        id: ancestor.id.clone(),
+        classes: ancestor.classes.clone(),
+        attributes: ancestor.attributes.clone(),
+    }
+}
+
+fn matches_selector_at(selector: str, context: MatchContext, ancestors: [AncestorContext], depth: u64) -> bool {
+    if depth >= 64u64 { return false }
+    let Some((split, child)) = last_combinator(selector) else { return matches_simple_selector(selector.trim(), context) }
+    let left = selector[0..split].trim()
+    let right_start = if child { split + 1u64 } else { split }
+    let right = selector[right_start..].trim()
+    if left.is_empty() || right.is_empty() || !matches_simple_selector(right, context) { return false }
+    if child {
+        if ancestors.is_empty() { return false }
+        let parent_index = ancestors.len() - 1u64
+        return matches_selector_at(left, context_of(ancestors[parent_index]), ancestors[0..parent_index], depth + 1u64)
+    }
+    let index = ancestors.len()
+    while index > 0u64 {
+        index = index - 1u64
+        if matches_selector_at(left, context_of(ancestors[index]), ancestors[0..index], depth + 1u64) { return true }
+    }
+    false
+}
+
+pub fn matches_selector(selector: str, context: MatchContext, ancestors: [AncestorContext]) -> bool {
+    matches_selector_at(selector.trim(), context, ancestors, 0u64)
+}
+
 fn matches_attribute_selector(selector: str, attributes: str) -> bool {
     let equals = find_delimiter(selector, 0, 61u8)
     let Some(equals_at) = equals else {
@@ -206,19 +280,27 @@ fn matches_attribute_selector(selector: str, attributes: str) -> bool {
 
 fn specificity(selector: str) -> u64 {
     let score = 0u64
-    let has_type = selector.len() > 0 && selector.byte(0) != 46u8 && selector.byte(0) != 35u8 && selector.byte(0) != 42u8
-    if has_type { score = score + 1 }
     let position = 0u64
+    let bracket_depth = 0u64
+    let compound_start = true
     while position < selector.len() {
         let byte = selector.byte(position)
-        if byte == 35u8 { score = score + 100 }
-        else if byte == 46u8 || byte == 91u8 { score = score + 10 }
+        if byte == 91u8 { score = score + 10; bracket_depth = bracket_depth + 1u64; compound_start = false }
+        else if byte == 93u8 && bracket_depth > 0u64 { bracket_depth = bracket_depth - 1u64 }
+        else if bracket_depth == 0u64 && (is_selector_space(byte) || byte == 62u8) { compound_start = true }
+        else if bracket_depth == 0u64 && compound_start && byte != 46u8 && byte != 35u8 && byte != 42u8 {
+            score = score + 1
+            compound_start = false
+        }
+        else if bracket_depth == 0u64 && byte == 35u8 { score = score + 100; compound_start = false }
+        else if bracket_depth == 0u64 && byte == 46u8 { score = score + 10; compound_start = false }
+        else if bracket_depth == 0u64 && byte != 42u8 { compound_start = false }
         position = position + 1
     }
     score
 }
 
-pub fn computed_property(rules: [Rule], inline: str, context: MatchContext, name: str) -> Option<str> {
+pub fn computed_property_with_ancestors(rules: [Rule], inline: str, context: MatchContext, ancestors: [AncestorContext], name: str) -> Option<str> {
     let winner: Option<str> = .None
     let winner_important = false
     let winner_specificity = 0u64
@@ -226,7 +308,7 @@ pub fn computed_property(rules: [Rule], inline: str, context: MatchContext, name
     let order = 0u64
     for rule in rules {
         order = order + 1
-        if !matches_simple_selector(rule.selector, context) { continue }
+        if !matches_selector(rule.selector, context, ancestors) { continue }
         let Some(value) = property(rule.declarations, name) else { continue }
         let is_important = important(rule.declarations, name)
         let rule_specificity = specificity(rule.selector)

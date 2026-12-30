@@ -74,7 +74,9 @@ must precede shipping codec, DRM, and VPN integrations.
   reject URL userinfo, follow at most 10 redirects without HTTPS downgrade, and
   cap each response at 64 MiB. HTML tree construction now caps nesting at 256
   levels, with a 4,096-level regression test; broader engine and configurable
-  limits remain.
+  limits remain. CSS descendant and child selectors now match through the
+  Blood-owned HTML tree and affect the text/link projection; the standards
+  cascade, layout, and painting pipeline remain.
 - [ ] Define GUI and TUI rendering behavior over the shared engine, including
   terminal input, scrolling, forms, canvas, graphics, and accessibility.
 - [ ] Specify accessible interaction requirements for the full browser UI and

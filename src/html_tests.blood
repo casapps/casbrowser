@@ -82,6 +82,14 @@ test "embedded stylesheets match HTML attribute selectors" {
     assert links_text(content.links.view_of())? == "• Visible — /shown\n"
 }
 
+test "embedded stylesheets apply descendant and child combinators to page content" {
+    let document = parse("<style>main .card > a { display:none } main > a { visibility:hidden }</style><main><section class='card'><a href='/nested'>Hidden link</a></section><a href='/direct'>Direct link</a></main><a href='/outside'>Outside link</a>")
+    let content = page_content(document)?
+    assert content.text == "Outside link"
+    assert content.links.len() == 1
+    assert links_text(content.links.view_of())? == "• Outside link — /outside\n"
+}
+
 test "CSS visibility inherits while visible descendants can override hidden ancestors" {
     let document = parse("<p style='visibility:hidden'>Hidden parent<span>Hidden child</span><span style='visibility:visible'>Visible child</span></p><div style='visibility:hidden'><a href='/hidden'>Hidden link</a><a style='visibility:visible' href='/shown'>Shown link</a></div>")
     let content = page_content(document)?
