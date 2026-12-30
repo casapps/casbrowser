@@ -313,7 +313,8 @@ fn tokenize(source: str) -> Vec<Token> {
     tokens
 }
 
-fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64, button_in_scope: bool) -> (Vec<Node>, u64) {
+priv fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64, button_in_scope: bool,
+    anchor_in_scope: bool) -> (Vec<Node>, u64) {
     let nodes = Vec.new<Node>()
     let cursor = position
     while cursor < tokens.len() {
@@ -338,6 +339,9 @@ fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64, but
                     cursor = cursor + 1
                     continue
                 }
+                if anchor_in_scope && same_name(tag, "a") {
+                    return (nodes, cursor)
+                }
                 if !stop_tag.is_empty() && implicitly_closed(stop_tag, tag) {
                     return (nodes, cursor)
                 }
@@ -347,7 +351,8 @@ fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64, but
                     cursor = cursor + 1
                 } else {
                     let (children, next) = parse_nodes(tokens, cursor + 1, tag, depth + 1u64,
-                        button_in_scope || same_name(tag, "button"))
+                        button_in_scope || same_name(tag, "button"),
+                        anchor_in_scope || same_name(tag, "a"))
                     nodes.push(Node.Element { tag, attributes: data.clone(), children })
                     cursor = next
                 }
@@ -361,7 +366,7 @@ fn parse_nodes(tokens: Vec<Token>, position: u64, stop_tag: str, depth: u64, but
 
 pub fn parse(source: str) -> Document {
     let tokens = tokenize(source)
-    let (nodes, _) = parse_nodes(tokens, 0, "", 0u64, false)
+    let (nodes, _) = parse_nodes(tokens, 0, "", 0u64, false, false)
     Document { nodes }
 }
 
