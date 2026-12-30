@@ -10,6 +10,7 @@ pub struct Page {
     pub loading_label: str,
     pub back_label: str,
     pub forward_label: str,
+    pub site_settings_path: str,
 }
 
 struct State {
@@ -22,6 +23,11 @@ struct State {
     loading_label: str,
     back_label: str,
     forward_label: str,
+    site_settings_path: str,
+    site_settings: casbrowser.site_policy.SiteSettings,
+    site_domain_input: ui.TextField,
+    site_draft: casbrowser.site_policy.Policy,
+    settings_open: bool,
     status: str,
     loading: bool,
 }
@@ -38,27 +44,139 @@ enum Message {
     Back,
     Forward,
     Load { url: str, history_move: HistoryMove },
+    OpenSettings,
+    CloseSettings,
+    ToggleGlobalJavaScript,
+    ToggleGlobalFirstPartyCookies,
+    ToggleGlobalThirdPartyCookies,
+    SiteDomainChange { change: ui.FieldChange },
+    ToggleSiteJavaScript,
+    ToggleSiteFirstPartyCookies,
+    ToggleSiteThirdPartyCookies,
+    SaveSiteRule,
+    EditSiteRule { domain: str, policy: casbrowser.site_policy.Policy },
+    DeleteSiteRule { domain: str },
+}
+
+fn cookie_action_label(action: casbrowser.site_policy.CookieAction) -> str {
+    match action {
+        casbrowser.site_policy.CookieAction.Allow => "Allow",
+        casbrowser.site_policy.CookieAction.Deny => "Block",
+    }
+}
+
+fn policy_summary(policy: casbrowser.site_policy.Policy) -> str {
+    let javascript = if policy.javascript { "On" } else { "Off" }
+    "JavaScript ${javascript} · First-party cookies ${cookie_action_label(policy.first_party_cookies)} · Third-party cookies ${cookie_action_label(policy.third_party_cookies)}"
+}
+
+fn copy_site_settings(settings: casbrowser.site_policy.SiteSettings) -> casbrowser.site_policy.SiteSettings {
+    let rules = Vec.new<casbrowser.site_policy.Rule>()
+    for rule in settings.rules.view_of() {
+        rules.push(casbrowser.site_policy.Rule { domain: rule.domain.clone(), policy: rule.policy })
+    }
+    casbrowser.site_policy.SiteSettings { global: settings.global, rules }
+}
+
+fn save_site_settings(mut state: State, settings: casbrowser.site_policy.SiteSettings) needs { std.sys.Fs } {
+    let saved_settings: Option<casbrowser.site_policy.SiteSettings> = try {
+        casbrowser.site_policy.save(state.site_settings_path, settings)?
+        Option.Some(casbrowser.site_policy.load(state.site_settings_path)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+        std.Malformed { .. } => .None,
+    }
+    match saved_settings {
+        .Some(saved) => {
+            state.site_settings = saved
+            state.status = "Site settings saved."
+        },
+        .None => state.status = "Could not save site settings. Check the configuration directory and try again."
+    }
+}
+
+fn draw_site_settings(state: State, mut view: ui.View<Message>) {
+    view.row("settings_heading", ui.Box { gap: 12.0 }) { mut view =>
+        view.text("settings_title", "Settings", ui.StyleId.none())
+        view.text("settings_section", "Site", ui.StyleId.none())
+        view.button("settings_close", "Back to page", Message.CloseSettings)
+    }
+    view.text("site_defaults_help", "These global rules apply unless a site-specific rule overrides them.", ui.StyleId.none())
+    view.row("global_javascript", ui.Box { gap: 8.0 }) { mut view =>
+        view.text("global_javascript_label", "JavaScript", ui.StyleId.none())
+        view.text("global_javascript_value", if state.site_settings.global.javascript { "On" } else { "Off" }, ui.StyleId.none())
+        view.button("global_javascript_toggle", "Toggle JavaScript", Message.ToggleGlobalJavaScript)
+    }
+    view.row("global_first_party", ui.Box { gap: 8.0 }) { mut view =>
+        view.text("global_first_party_label", "First-party cookies", ui.StyleId.none())
+        view.text("global_first_party_value", cookie_action_label(state.site_settings.global.first_party_cookies), ui.StyleId.none())
+        view.button("global_first_party_toggle", "Toggle first-party cookies", Message.ToggleGlobalFirstPartyCookies)
+    }
+    view.row("global_third_party", ui.Box { gap: 8.0 }) { mut view =>
+        view.text("global_third_party_label", "Third-party cookies", ui.StyleId.none())
+        view.text("global_third_party_value", cookie_action_label(state.site_settings.global.third_party_cookies), ui.StyleId.none())
+        view.button("global_third_party_toggle", "Toggle third-party cookies", Message.ToggleGlobalThirdPartyCookies)
+    }
+    view.text("site_rule_title", "Site rules", ui.StyleId.none())
+    view.text("site_rule_help", "A domain rule covers that domain and its subdomains. For example, example.com also covers shop.example.com.", ui.StyleId.none())
+    view.text_field("site_domain", "Domain (for example, example.com)", state.site_domain_input, ui.FieldSpec {}, |move change| Message.SiteDomainChange { change })
+    view.row("site_javascript", ui.Box { gap: 8.0 }) { mut view =>
+        view.text("site_javascript_label", "Rule JavaScript", ui.StyleId.none())
+        view.text("site_javascript_value", if state.site_draft.javascript { "On" } else { "Off" }, ui.StyleId.none())
+        view.button("site_javascript_toggle", "Toggle rule JavaScript", Message.ToggleSiteJavaScript)
+    }
+    view.row("site_first_party", ui.Box { gap: 8.0 }) { mut view =>
+        view.text("site_first_party_label", "Rule first-party cookies", ui.StyleId.none())
+        view.text("site_first_party_value", cookie_action_label(state.site_draft.first_party_cookies), ui.StyleId.none())
+        view.button("site_first_party_toggle", "Toggle rule first-party cookies", Message.ToggleSiteFirstPartyCookies)
+    }
+    view.row("site_third_party", ui.Box { gap: 8.0 }) { mut view =>
+        view.text("site_third_party_label", "Rule third-party cookies", ui.StyleId.none())
+        view.text("site_third_party_value", cookie_action_label(state.site_draft.third_party_cookies), ui.StyleId.none())
+        view.button("site_third_party_toggle", "Toggle rule third-party cookies", Message.ToggleSiteThirdPartyCookies)
+    }
+    view.button("site_rule_save", "Add or update rule", Message.SaveSiteRule)
+    if state.site_settings.rules.is_empty() {
+        view.text("site_rules_empty", "No site-specific rules. Global defaults are active for every site.", ui.StyleId.none())
+    } else {
+        for index in 0..state.site_settings.rules.len() {
+            let Some(rule) = state.site_settings.rules.get_view(index) else { continue }
+            view.row("site_rule-${index}", ui.Box { gap: 8.0 }) { mut view =>
+                view.text("site_rule_domain-${index}", rule.domain, ui.StyleId.none())
+                view.text("site_rule_policy-${index}", policy_summary(rule.policy), ui.StyleId.none())
+                view.button("site_rule_edit-${index}", "Edit", Message.EditSiteRule { domain: rule.domain.clone(), policy: rule.policy })
+                view.button("site_rule_delete-${index}", "Delete", Message.DeleteSiteRule { domain: rule.domain.clone() })
+            }
+        }
+    }
 }
 
 fn draw(state: State, mut view: ui.View<Message>) {
     view.col("page", ui.Box { gap: 12.0 }) { mut view =>
-        view.text("title", state.title, ui.StyleId.none())
-        view.text("url", state.url, ui.StyleId.none())
-        if !state.loading {
-            view.row("history", ui.Box { gap: 8.0 }) { mut view =>
-                if casbrowser.navigation.back_target(state.history).is_some() {
-                    view.button("back", state.back_label, Message.Back)
-                }
-                if casbrowser.navigation.forward_target(state.history).is_some() {
-                    view.button("forward", state.forward_label, Message.Forward)
+        if state.settings_open {
+            draw_site_settings(state, mut view)
+        } else {
+            view.row("browser_heading", ui.Box { gap: 8.0 }) { mut view =>
+                view.text("title", state.title, ui.StyleId.none())
+                view.button("open_settings", "Settings", Message.OpenSettings)
+            }
+            view.text("url", state.url, ui.StyleId.none())
+            if !state.loading {
+                view.row("history", ui.Box { gap: 8.0 }) { mut view =>
+                    if casbrowser.navigation.back_target(state.history).is_some() {
+                        view.button("back", state.back_label, Message.Back)
+                    }
+                    if casbrowser.navigation.forward_target(state.history).is_some() {
+                        view.button("forward", state.forward_label, Message.Forward)
+                    }
                 }
             }
-        }
-        view.text("content", state.body, ui.StyleId.none())
-        if !state.loading {
-            for index in 0..state.links.len() {
-                let Some(link) = state.links.get_view(index) else { continue }
-                view.button("link-${index}", "${link.label} — ${link.href}", Message.OpenLink { href: link.href.clone() })
+            view.text("content", state.body, ui.StyleId.none())
+            if !state.loading {
+                for index in 0..state.links.len() {
+                    let Some(link) = state.links.get_view(index) else { continue }
+                    view.button("link-${index}", "${link.label} — ${link.href}", Message.OpenLink { href: link.href.clone() })
+                }
             }
         }
         if !state.status.is_empty() { view.text("status", state.status, ui.StyleId.none()) }
@@ -139,7 +257,7 @@ fn finish_navigation(mut state: State, move url: str, history_move: HistoryMove)
     state.status = ""
 }
 
-fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) needs { http.Client } {
+fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) needs { http.Client, std.sys.Fs } {
     match move message {
         .OpenLink { href } => {
             if state.loading { return }
@@ -163,15 +281,89 @@ fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) n
             start_navigation(mut state, move target_url, HistoryMove.Forward, mut commands)
         },
         .Load { url, history_move } => finish_navigation(mut state, move url, history_move),
+        .OpenSettings => {
+            state.settings_open = true
+            state.status = ""
+        },
+        .CloseSettings => {
+            state.settings_open = false
+            state.status = ""
+        },
+        .ToggleGlobalJavaScript => {
+            let settings = copy_site_settings(state.site_settings)
+            settings.global.javascript = !settings.global.javascript
+            save_site_settings(mut state, settings)
+        },
+        .ToggleGlobalFirstPartyCookies => {
+            let settings = copy_site_settings(state.site_settings)
+            settings.global.first_party_cookies = if settings.global.first_party_cookies is .Allow {
+                casbrowser.site_policy.CookieAction.Deny
+            } else {
+                casbrowser.site_policy.CookieAction.Allow
+            }
+            save_site_settings(mut state, settings)
+        },
+        .ToggleGlobalThirdPartyCookies => {
+            let settings = copy_site_settings(state.site_settings)
+            settings.global.third_party_cookies = if settings.global.third_party_cookies is .Allow {
+                casbrowser.site_policy.CookieAction.Deny
+            } else {
+                casbrowser.site_policy.CookieAction.Allow
+            }
+            save_site_settings(mut state, settings)
+        },
+        .SiteDomainChange { change } => { let _ = state.site_domain_input.apply_change(change) },
+        .ToggleSiteJavaScript => state.site_draft.javascript = !state.site_draft.javascript,
+        .ToggleSiteFirstPartyCookies => {
+            state.site_draft.first_party_cookies = if state.site_draft.first_party_cookies is .Allow {
+                casbrowser.site_policy.CookieAction.Deny
+            } else {
+                casbrowser.site_policy.CookieAction.Allow
+            }
+        },
+        .ToggleSiteThirdPartyCookies => {
+            state.site_draft.third_party_cookies = if state.site_draft.third_party_cookies is .Allow {
+                casbrowser.site_policy.CookieAction.Deny
+            } else {
+                casbrowser.site_policy.CookieAction.Allow
+            }
+        },
+        .SaveSiteRule => {
+            let result = casbrowser.site_policy.with_rule(
+                copy_site_settings(state.site_settings),
+                state.site_domain_input.value,
+                state.site_draft,
+            )
+            match result {
+                .Some(settings) => {
+                    save_site_settings(mut state, settings)
+                    state.site_domain_input = ui.TextField {}
+                    state.site_draft = casbrowser.site_policy.defaults()
+                },
+                .None => state.status = "Enter a valid domain such as example.com."
+            }
+        },
+        .EditSiteRule { domain, policy } => {
+            state.site_domain_input = ui.TextField { value: domain }
+            state.site_draft = policy
+            state.status = "Edit the rule, then select Add or update rule to save it."
+        },
+        .DeleteSiteRule { domain } => {
+            let result = casbrowser.site_policy.without_rule(copy_site_settings(state.site_settings), domain)
+            match result {
+                .Some(settings) => save_site_settings(mut state, settings),
+                .None => state.status = "That domain rule could not be removed."
+            }
+        },
     }
 }
 
-fn on_window(mut state: State, move message: Message, move commands: ui.Cmds<Message>) -> ui.Cmds<Message> needs { http.Client } {
+fn on_window(mut state: State, move message: Message, move commands: ui.Cmds<Message>) -> ui.Cmds<Message> needs { http.Client, std.sys.Fs } {
     on(mut state, move message, mut commands)
     commands
 }
 
-pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client } fails { std.Malformed } {
+pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.sys.Fs } fails { std.Malformed, std.sys.IoError } {
     let history = casbrowser.navigation.navigate(casbrowser.navigation.new(), std.url.parse(page.url)?)
     let width = 1000.0
     let height = 720.0
@@ -179,6 +371,7 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client } fail
     if !window.is_open() { return 2u8 }
     defer window.close()
     let scene = ui.Scene.new<Message>(width, height)
+    let loaded_settings = casbrowser.site_policy.load(page.site_settings_path)?
     let state = State {
         title: page.title,
         url: page.url,
@@ -189,6 +382,11 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client } fail
         loading_label: page.loading_label,
         back_label: page.back_label,
         forward_label: page.forward_label,
+        site_settings_path: page.site_settings_path,
+        site_settings: loaded_settings,
+        site_domain_input: ui.TextField {},
+        site_draft: casbrowser.site_policy.defaults(),
+        settings_open: false,
         status: "",
         loading: false,
     }
@@ -210,6 +408,7 @@ test "GUI page state preserves shared engine output" {
         body: "Visible text",
         links: Vec.new<casbrowser.html.Link>(),
         theme: ui.tokens.Theme.Light,
+        site_settings_path: "/test/config/sites.csv",
         navigation_failed: "Could not load page",
         loading_label: "Loading…",
         back_label: "Back",
@@ -231,6 +430,14 @@ test "GUI navigation displays loading state and ignores repeated activation" {
             casbrowser.navigation.new(),
             std.url.parse("https://example.org/")?,
         ),
+        site_settings_path: "/test/config/sites.csv",
+        site_settings: casbrowser.site_policy.SiteSettings {
+            global: casbrowser.site_policy.defaults(),
+            rules: Vec.new<casbrowser.site_policy.Rule>(),
+        },
+        site_domain_input: ui.TextField {},
+        site_draft: casbrowser.site_policy.defaults(),
+        settings_open: false,
         navigation_failed: "Could not load page",
         loading_label: "Loading…",
         back_label: "Back",

@@ -73,8 +73,8 @@ package_name: casbrowser
   `facebook.com` and `*.facebook.com`, but not `notfacebook.com`. Users manage
   rules in **Settings > Site**, where they can add, edit, and delete rules.
   Advanced site permissions remain configurable from the same area.
-- **Site compatibility seed**: ship the 250 highest-ranked pay-level domains
-  from the pinned Tranco list recorded in `docs/site-policy-seed.md`. Each seed
+- **Site compatibility seed**: ship the 250 highest-ranked domains from the
+  Majestic Million snapshot recorded in `docs/site-policy-seed.md`. Each seed
   starts with JavaScript enabled, first-party cookies allowed, and third-party
   cookies denied. Seeds express the defaults explicitly; they are not an
   exception list that overrides user choices.
@@ -189,7 +189,7 @@ package_name: casbrowser
   documentation. JavaScript starts enabled; first-party cookies start allowed;
   third-party cookies start denied. Global and per-site controls use these
   same defaults, and a domain rule matches only the exact host or a
-  dot-delimited subdomain. The Tranco seed list does not change these defaults.
+  dot-delimited subdomain. The Majestic Million seed does not change these defaults.
 - Bookmark storage works locally without setup. Remote bookmark synchronization
   is optional and user-configured, with self-hosted services such as Linkwarden
   as an intended integration target.

@@ -28,6 +28,13 @@ fn bookmark_file_path() -> str needs { std.sys.Env } {
     }
 }
 
+fn site_settings_file_path() -> str needs { std.sys.Env } {
+    match paths.current() {
+        .Some(app_paths) => "${app_paths.config_dir}/sites.csv",
+        .None => "",
+    }
+}
+
 fn requested_standard_flag(arguments: [str], long_name: str, short_name: str) -> bool {
     let pending_values = 0u64
     for argument in arguments {
@@ -275,9 +282,10 @@ pub fn main() -> u8 {
                     bookmarks_empty: localization.bookmarks_empty(catalog)?,
                     bookmarks_added: localization.bookmarks_added(catalog)?,
                     bookmarks_already_saved: localization.bookmarks_already_saved(catalog)?,
+                    site_settings_path: site_settings_file_path(),
                     theme: config.ui_theme()?,
                     palette: config.ui_palette()?,
-                })
+                })?
             }
             std.sys.Stdio.write_out(text)?
             return 0
@@ -424,9 +432,10 @@ pub fn main() -> u8 {
                 bookmarks_empty: localization.bookmarks_empty(catalog)?,
                 bookmarks_added: localization.bookmarks_added(catalog)?,
                 bookmarks_already_saved: localization.bookmarks_already_saved(catalog)?,
+                site_settings_path: site_settings_file_path(),
                 theme: config.ui_theme()?,
                 palette: config.ui_palette()?,
-            })
+            })?
         }
         if force_gui {
             return gui.run_page(gui.Page {
@@ -439,6 +448,7 @@ pub fn main() -> u8 {
                 loading_label: localization.loading_label(catalog)?,
                 back_label: localization.gui_back_label(catalog)?,
                 forward_label: localization.gui_forward_label(catalog)?,
+                site_settings_path: site_settings_file_path(),
             })?
         }
         std.sys.Stdio.write_out(content.text)?

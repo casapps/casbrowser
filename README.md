@@ -179,10 +179,18 @@ Set the `palette` key in `config.json` or use `CASBROWSER_PALETTE`; palettes
 change browser chrome only and do not alter page colors. GUI palette controls
 are not implemented yet.
 Locale selection follows `LC_ALL` and `LANG`; the default locale is English.
-The planned browser settings surface uses the label **Settings**. Site policy
-controls and the Settings screen are not implemented yet. The site policy
-seed and its ranking provenance are documented in
+The browser settings surface is named **Settings**. GUI Settings > Site
+supports global JavaScript and cookie controls plus add, edit, and delete
+site-domain rules. The TUI supports global controls and overrides for the
+current site. These settings are saved in `sites.csv`; policy enforcement in
+the page engine and loading the top-250 seed are still in progress. The seed
+and its ranking provenance are documented in
 [`docs/site-policy-seed.md`](docs/site-policy-seed.md).
+
+The bundled site list is derived from the Majestic Million published by
+Majestic-12 Ltd. under CC BY 3.0. CasBrowser selects its first 250 global ranks,
+lowercases the domain names, and adds its own policy defaults. See
+[`LICENSE.md`](LICENSE.md) for attribution and the license link.
 
 ## Development
 

@@ -298,6 +298,20 @@ The MIT permission terms are reproduced in `# 1. Source Code` above.
 The English, Spanish, French, German, Italian, and Arabic catalogs are
 project-authored. They contain no copied third-party translation data.
 
+## Majestic Million site-policy seed
+
+The file `src/data/site-policy-seed.csv` is derived from the Majestic Million,
+published by Majestic-12 Ltd. The source dataset is available under the
+Creative Commons Attribution 3.0 Unported license (CC BY 3.0):
+<https://creativecommons.org/licenses/by/3.0/>. The source download is
+<https://downloads.majestic.com/majestic_million.csv>, and the publisher's
+dataset page is <https://majestic.com/reports/majestic-million>.
+
+CasBrowser retrieved the dataset on 2026-12-30, selected global ranks 1–250,
+lowercased the domain names, and added CasBrowser site-policy columns. The
+original ranking data is otherwise unchanged. The license text and terms are
+available at <https://creativecommons.org/licenses/by/3.0/legalcode>.
+
 ## Runtime image inventory
 
 The runtime image uses the pinned Debian Trixie base image and installs

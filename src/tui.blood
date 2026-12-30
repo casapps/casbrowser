@@ -16,6 +16,7 @@ pub struct Page {
     bookmarks_empty: str,
     bookmarks_added: str,
     bookmarks_already_saved: str,
+    site_settings_path: str,
     theme: ui.tokens.Theme,
     palette: str,
 }
@@ -37,12 +38,18 @@ pub struct State {
     bookmarks_added: str = "",
     bookmarks_already_saved: str = "",
     bookmarks: Vec<casbrowser.html.Link> = Vec.new<casbrowser.html.Link>(),
+    site_settings_path: str = "",
+    site_settings: casbrowser.site_policy.SiteSettings = casbrowser.site_policy.SiteSettings {
+        global: casbrowser.site_policy.defaults(),
+        rules: Vec.new<casbrowser.site_policy.Rule>(),
+    },
     selected_link: u64 = 0,
     history: Vec<str> = Vec.new<str>(),
     history_cursor: u64 = 0,
     status: str = "",
     show_licenses: bool = false,
     show_bookmarks: bool = false,
+    show_site_settings: bool = false,
 }
 
 @derive(Copy)
@@ -52,7 +59,11 @@ enum Message {
 
 fn draw(state: State, mut view: tui.View<Message>) {
     view.col(tui.Box { padding: .all(1) }) { mut v =>
-        if state.show_licenses {
+        if state.show_site_settings {
+            v.text("Settings > Site", .{ bold: true })
+            v.text("1 global JavaScript; 2 first-party cookies; 3 third-party cookies")
+            v.text("j/c/t current site; d delete current site rule; s return")
+        } else if state.show_licenses {
             v.text(state.license_title, .{ bold: true })
         } else if state.show_bookmarks {
             v.text(state.bookmarks_title, .{ bold: true })
@@ -63,7 +74,20 @@ fn draw(state: State, mut view: tui.View<Message>) {
             v.text(state.url, .{ bold: true })
         }
         v.scroll("page", tui.Scroll {}) { mut v =>
-            if state.show_licenses {
+            if state.show_site_settings {
+                v.text_untrusted("Global JavaScript: ${casbrowser.site_policy.javascript_name(state.site_settings.global.javascript)}")
+                v.text_untrusted("First-party cookies: ${casbrowser.site_policy.action_name(state.site_settings.global.first_party_cookies)}")
+                v.text_untrusted("Third-party cookies: ${casbrowser.site_policy.action_name(state.site_settings.global.third_party_cookies)}")
+                let host = casbrowser.site_policy.host_from_url(state.url).unwrap_or("current site")
+                let policy = casbrowser.site_policy.effective(state.site_settings.global, state.site_settings.rules.view_of(), host)
+                v.text_untrusted("Current site: ${host}")
+                v.text_untrusted("JavaScript: ${casbrowser.site_policy.javascript_name(policy.javascript)}")
+                v.text_untrusted("First-party cookies: ${casbrowser.site_policy.action_name(policy.first_party_cookies)}")
+                v.text_untrusted("Third-party cookies: ${casbrowser.site_policy.action_name(policy.third_party_cookies)}")
+                for rule in state.site_settings.rules.view_of() {
+                    v.text_untrusted("${rule.domain}: JS ${casbrowser.site_policy.javascript_name(rule.policy.javascript)}, first-party ${casbrowser.site_policy.action_name(rule.policy.first_party_cookies)}, third-party ${casbrowser.site_policy.action_name(rule.policy.third_party_cookies)}")
+                }
+            } else if state.show_licenses {
                 v.text_untrusted(state.license_body)
             } else if state.show_bookmarks {
                 if state.bookmarks.is_empty() {
@@ -87,12 +111,14 @@ fn draw(state: State, mut view: tui.View<Message>) {
             }
         }
         if !state.status.is_empty() { v.text_untrusted(state.status) }
-        if state.show_licenses {
+        if state.show_site_settings {
+            v.text("Settings > Site", .{ dim: true })
+        } else if state.show_licenses {
             v.text(state.quit_hint, .{ dim: true })
         } else if state.show_bookmarks {
             v.text(state.bookmark_hint, .{ dim: true })
         } else {
-            v.text(state.link_hint, .{ dim: true })
+            v.text("${state.link_hint}; s Settings", .{ dim: true })
         }
     }
 }
@@ -247,6 +273,61 @@ fn move_history(mut state: State, backward: bool) -> tui.Action needs { http.Cli
 
 fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action needs { http.Client, std.sys.Fs } {
     if tui.matches_chord(tui.chord('q', 0), event) { return .Quit }
+    if tui.matches_chord(tui.chord('s', 0), event) {
+        state.show_site_settings = !state.show_site_settings
+        state.show_licenses = false
+        state.show_bookmarks = false
+        state.status = ""
+        return .Redraw
+    }
+    if state.show_site_settings {
+        if tui.matches_chord(tui.chord('1', 0), event) {
+            state.site_settings.global = casbrowser.site_policy.Policy {
+                javascript: !state.site_settings.global.javascript,
+                first_party_cookies: state.site_settings.global.first_party_cookies,
+                third_party_cookies: state.site_settings.global.third_party_cookies,
+            }
+        } else if tui.matches_chord(tui.chord('2', 0), event) {
+            state.site_settings.global.first_party_cookies = if state.site_settings.global.first_party_cookies is .Allow { .Deny } else { .Allow }
+        } else if tui.matches_chord(tui.chord('3', 0), event) {
+            state.site_settings.global.third_party_cookies = if state.site_settings.global.third_party_cookies is .Allow { .Deny } else { .Allow }
+        } else {
+            let Some(host) = casbrowser.site_policy.host_from_url(state.url) else {
+                state.status = "Open an HTTP or HTTPS site to edit its policy"
+                return .Redraw
+            }
+            let current = casbrowser.site_policy.effective(state.site_settings.global, state.site_settings.rules.view_of(), host)
+            if tui.matches_chord(tui.chord('d', 0), event) {
+                let Some(updated) = casbrowser.site_policy.without_rule(state.site_settings, host) else { return .Redraw }
+                state.site_settings = updated
+            } else if tui.matches_chord(tui.chord('j', 0), event) {
+                let policy = casbrowser.site_policy.Policy { javascript: !current.javascript, first_party_cookies: current.first_party_cookies, third_party_cookies: current.third_party_cookies }
+                let Some(updated) = casbrowser.site_policy.with_rule(state.site_settings, host, policy) else { return .Redraw }
+                state.site_settings = updated
+            } else if tui.matches_chord(tui.chord('c', 0), event) {
+                let action = if current.first_party_cookies is .Allow { casbrowser.site_policy.CookieAction.Deny } else { casbrowser.site_policy.CookieAction.Allow }
+                let policy = casbrowser.site_policy.Policy { javascript: current.javascript, first_party_cookies: action, third_party_cookies: current.third_party_cookies }
+                let Some(updated) = casbrowser.site_policy.with_rule(state.site_settings, host, policy) else { return .Redraw }
+                state.site_settings = updated
+            } else if tui.matches_chord(tui.chord('t', 0), event) {
+                let action = if current.third_party_cookies is .Allow { casbrowser.site_policy.CookieAction.Deny } else { casbrowser.site_policy.CookieAction.Allow }
+                let policy = casbrowser.site_policy.Policy { javascript: current.javascript, first_party_cookies: current.first_party_cookies, third_party_cookies: action }
+                let Some(updated) = casbrowser.site_policy.with_rule(state.site_settings, host, policy) else { return .Redraw }
+                state.site_settings = updated
+            } else {
+                return .None
+            }
+        }
+        let saved = try {
+            casbrowser.site_policy.save(state.site_settings_path, state.site_settings)?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+            std.Malformed { .. } => false,
+        }
+        state.status = if saved { "Site settings saved" } else { "Could not save site settings" }
+        return .Redraw
+    }
     if tui.matches_chord(tui.chord('l', 0), event) {
         state.show_licenses = !state.show_licenses
         return .Redraw
@@ -271,11 +352,12 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
     .None
 }
 
-pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys.Fs, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } fails { std.sys.IoError, std.Malformed } {
         let config = tui.RunConfig { title: "CasBrowser" }
         let runtime = tui.Runtime.new<Message>(80, 24, page.theme, terminal.caps_from_env(), config)
         let selected_theme = casbrowser.palette.apply(tui.Runtime.theme(runtime), page.palette)
         tui.Runtime.set_theme(mut runtime, selected_theme)
+        let site_settings = casbrowser.site_policy.load(page.site_settings_path)?
         let wake = terminal.WakeChannel.open()
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Message>(16)
@@ -296,6 +378,8 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
             bookmarks_empty: page.bookmarks_empty.clone(),
             bookmarks_added: page.bookmarks_added.clone(),
             bookmarks_already_saved: page.bookmarks_already_saved.clone(),
+            site_settings_path: page.site_settings_path.clone(),
+            site_settings,
             history: {
                 let entries = Vec.new<str>()
                 entries.push(page.url.clone())

@@ -117,23 +117,25 @@ must precede shipping codec, DRM, and VPN integrations.
   security protections, per-site controls, adjustable protection strength, and
   safe filter-list management without extension loading. The intended defaults
   are JavaScript enabled, first-party cookies allowed, and third-party cookies
-  denied. `data/site-policy-seed.csv` records the top 250 Tranco domains with
+  denied. `src/data/site-policy-seed.csv` records the top 250 Majestic Million domains with
   those values and exact-domain-plus-subdomain scope. `src/site_policy.blood`
   now implements those defaults, label-boundary matching, and most-specific
   matching rules, with tests. It also has a tested line-based settings codec
-  and file load/save helpers. The seed is not loaded at runtime, these helpers
-  are not connected to navigation or a Settings page, and the site-rule CRUD
-  flow is not available to users yet.
+  and file load/save helpers. GUI Settings > Site now exposes global controls
+  and add/edit/delete domain rules; the TUI exposes global and current-site
+  toggles. Both surfaces persist to the same per-user `sites.csv` file. The
+  seed is not loaded at runtime and stored policies are not enforced by the
+  current navigation, JavaScript, or cookie paths.
 - [ ] Define and verify default cookie, permission, certificate, and
   site-compatibility behavior so ordinary sites work out of the box while
   advanced users can configure each protection. URL userinfo is rejected at
   fetch and redirect boundaries, direct navigation, page links, bookmarks, and
   search templates; redirect downgrade and loop limits are enforced. Cookie,
   permission, certificate, and broader site-compatibility behavior remains.
-  Implement global JavaScript and cookie controls plus add/edit/delete site
-  rules under Settings > Site; validate rules against the public suffix list,
-  connect persisted settings, load the site seed, and enforce effective policy
-  in the navigation, script, and cookie paths.
+  Validate rules against the public suffix list, load the site seed, and
+  enforce effective policy in navigation, script, and cookie paths. The GUI
+  editor accepts arbitrary domains; add arbitrary-domain editing and a visible
+  rule list to the TUI for full surface parity.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI.
