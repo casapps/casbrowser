@@ -75,10 +75,12 @@ must precede shipping codec, DRM, and VPN integrations.
   media, process isolation, and full resource limits. Buffered page fetches now
   reject URL userinfo, follow at most 10 redirects without HTTPS downgrade, and
   cap each response at 64 MiB. HTML tree construction now caps nesting at 256
-  levels, with a 4,096-level regression test; broader engine and configurable
-  limits remain. CSS descendant and child selectors now match through the
-  Blood-owned HTML tree and affect the text/link projection; attribute selector
-  operators, explicit ASCII case flags, `:root`, simple-selector `:not()`, and
+  levels, with a 4,096-level regression test, and handles common implicit
+  heading, anchor, button, list, definition-list, and option closures; broader
+  tree-builder and configurable limits remain. CSS descendant and child
+  selectors now match through the Blood-owned HTML tree and affect the
+  text/link projection; attribute selector operators, explicit ASCII case
+  flags, `:root`, simple-selector `:not()`, and
   simple selector lists in `:is()`/`:where()` are also applied. Remaining
   standards selectors and full cascade, layout, and painting pipeline work
   remain.
