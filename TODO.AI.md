@@ -118,8 +118,10 @@ must precede shipping codec, DRM, and VPN integrations.
   safe filter-list management without extension loading. The intended defaults
   are JavaScript enabled, first-party cookies allowed, and third-party cookies
   denied. `data/site-policy-seed.csv` records the top 250 Tranco domains with
-  those values and exact-domain-plus-subdomain scope, but it is not connected
-  to runtime policy enforcement or a Settings page yet.
+  those values and exact-domain-plus-subdomain scope. `src/site_policy.blood`
+  now implements those defaults, label-boundary matching, and most-specific
+  matching rules, with tests. The seed is not loaded at runtime and site rules
+  are not persisted or connected to a Settings page yet.
 - [ ] Define and verify default cookie, permission, certificate, and
   site-compatibility behavior so ordinary sites work out of the box while
   advanced users can configure each protection. URL userinfo is rejected at
@@ -127,9 +129,9 @@ must precede shipping codec, DRM, and VPN integrations.
   search templates; redirect downgrade and loop limits are enforced. Cookie,
   permission, certificate, and broader site-compatibility behavior remains.
   Implement global JavaScript and cookie controls plus add/edit/delete site
-  rules under Settings > Site; validate rules against the public suffix list
-  and apply them to the exact domain and its subdomains with label-boundary
-  matching.
+  rules under Settings > Site; validate rules against the public suffix list,
+  persist user changes, load the site seed, and enforce effective policy in the
+  navigation, script, and cookie paths.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI.

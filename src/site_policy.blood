@@ -1,0 +1,101 @@
+namespace casbrowser.site_policy
+
+@derive(Copy, std.Eq)
+pub enum CookieAction {
+    Allow,
+    Deny,
+}
+
+@derive(Copy, std.Eq)
+pub struct Policy {
+    pub javascript: bool,
+    pub first_party_cookies: CookieAction,
+    pub third_party_cookies: CookieAction,
+}
+
+pub struct Rule {
+    pub domain: str,
+    pub policy: Policy,
+}
+
+priv fn defaults() -> Policy {
+    Policy {
+        javascript: true,
+        first_party_cookies: CookieAction.Allow,
+        third_party_cookies: CookieAction.Deny,
+    }
+}
+
+priv fn normalize_domain(input: str) -> Option<str> {
+    let value = std.text.ascii_lower_str(input.trim())
+    let wildcard = value.starts_with("*.")
+    let candidate = if wildcard { value[2..].clone() } else { value }
+    if candidate.is_empty() || candidate.len() > 253u64 { return .None }
+    if candidate.starts_with(".") || candidate.ends_with(".") { return .None }
+    if wildcard && candidate.split(".").len() < 2u64 { return .None }
+    let label_start = 0u64
+    while label_start < candidate.len() {
+        let label_end = label_start
+        while label_end < candidate.len() && candidate.byte(label_end) != 46u8 { label_end = label_end + 1u64 }
+        let label_len = label_end - label_start
+        if label_len == 0u64 || label_len > 63u64 { return .None }
+        if candidate.byte(label_start) == 45u8 || candidate.byte(label_end - 1u64) == 45u8 { return .None }
+        for index in label_start..label_end {
+            let byte = candidate.byte(index)
+            let valid = (byte >= 97u8 && byte <= 122u8) || (byte >= 48u8 && byte <= 57u8) || byte == 45u8
+            if !valid { return .None }
+        }
+        label_start = label_end + 1u64
+    }
+    .Some(candidate)
+}
+
+priv fn matches_domain(rule_domain: str, request_host: str) -> bool {
+    let Some(rule) = normalize_domain(rule_domain) else { return false }
+    let Some(host) = normalize_domain(request_host) else { return false }
+    if host == rule { return true }
+    host.ends_with(".${rule}")
+}
+
+priv fn effective(global: Policy, rules: [Rule], request_host: str) -> Policy {
+    let selected_index = 0u64
+    let found = false
+    for index in 0..rules.len() {
+        let rule = rules[index]
+        if matches_domain(rule.domain, request_host) {
+            if !found || rules[selected_index].domain.len() < rule.domain.len() {
+                selected_index = index
+                found = true
+            }
+        }
+    }
+    if found { rules[selected_index].policy } else { global }
+}
+
+test "site policy defaults allow first-party cookies and deny third-party cookies" {
+    let policy = defaults()
+    assert policy.javascript
+    assert policy.first_party_cookies == CookieAction.Allow
+    assert policy.third_party_cookies == CookieAction.Deny
+}
+
+test "site policy domain matching uses label boundaries and normalizes wildcard input" {
+    assert matches_domain("facebook.com", "facebook.com")
+    assert matches_domain("facebook.com", "www.facebook.com")
+    assert matches_domain("*.facebook.com", "m.facebook.com")
+    assert !matches_domain("facebook.com", "notfacebook.com")
+    assert !matches_domain("facebook.com", "facebook.com.example.org")
+    assert !matches_domain("*.com", "facebook.com")
+    assert normalize_domain("https://facebook.com/").is_none()
+}
+
+test "site policy uses the most specific matching site rule" {
+    let global = defaults()
+    let rules = Vec.new<Rule>()
+    rules.push(Rule { domain: "example.com", policy: Policy { javascript: false, first_party_cookies: CookieAction.Deny, third_party_cookies: CookieAction.Deny } })
+    rules.push(Rule { domain: "app.example.com", policy: Policy { javascript: true, first_party_cookies: CookieAction.Allow, third_party_cookies: CookieAction.Allow } })
+    assert !effective(global, rules.view_of(), "www.example.com").javascript
+    assert effective(global, rules.view_of(), "app.example.com").javascript
+    assert effective(global, rules.view_of(), "child.app.example.com").third_party_cookies == CookieAction.Allow
+    assert effective(global, rules.view_of(), "other.test").third_party_cookies == CookieAction.Deny
+}
