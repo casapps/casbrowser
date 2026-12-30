@@ -218,9 +218,42 @@ fn context_of(ancestor: AncestorContext) -> MatchContext {
     }
 }
 
+fn root_pseudo_position(selector: str) -> Option<u64> {
+    let position = 0u64
+    let bracket_depth = 0u64
+    let quote = 0u8
+    while position < selector.len() {
+        let byte = selector.byte(position)
+        if quote != 0u8 {
+            if byte == quote && (position == 0u64 || selector.byte(position - 1u64) != 92u8) { quote = 0u8 }
+            position = position + 1u64
+            continue
+        }
+        if bracket_depth > 0u64 && (byte == 34u8 || byte == 39u8) { quote = byte; position = position + 1u64; continue }
+        if byte == 91u8 { bracket_depth = bracket_depth + 1u64 }
+        else if byte == 93u8 && bracket_depth > 0u64 { bracket_depth = bracket_depth - 1u64 }
+        else if bracket_depth == 0u64 && byte == 58u8 && position + 5u64 <= selector.len() &&
+            std.text.ascii_lower_str(selector[position..position + 5u64].clone()) == ":root" {
+            let after = position + 5u64
+            if after == selector.len() || selector.byte(after) == 46u8 || selector.byte(after) == 35u8 || selector.byte(after) == 91u8 {
+                return .Some(position)
+            }
+        }
+        position = position + 1u64
+    }
+    .None
+}
+
 fn matches_selector_at(selector: str, context: MatchContext, ancestors: [AncestorContext], depth: u64) -> bool {
     if depth >= 64u64 { return false }
-    let Some((split, child)) = last_combinator(selector) else { return matches_simple_selector(selector.trim(), context) }
+    let Some((split, child)) = last_combinator(selector) else {
+        let Some(root_at) = root_pseudo_position(selector) else { return matches_simple_selector(selector.trim(), context) }
+        if !ancestors.is_empty() { return false }
+        let before = selector[0..root_at].trim()
+        let after = selector[root_at + 5u64..].trim()
+        return (before.is_empty() || matches_simple_selector(before, context)) &&
+            (after.is_empty() || matches_simple_selector(after, context))
+    }
     let left = selector[0..split].trim()
     let right_start = if child { split + 1u64 } else { split }
     let right = selector[right_start..].trim()
