@@ -22,6 +22,7 @@ build:
 	mkdir -p "$(ARTIFACT_DIR)/locales" "$(ARTIFACT_DIR)/data"
 	cp src/common/i18n/locales/*.json "$(ARTIFACT_DIR)/locales/"
 	cp src/data/site-policy-seed.csv "$(ARTIFACT_DIR)/data/"
+	cp src/data/public_suffix_list.dat "$(ARTIFACT_DIR)/data/"
 	cp LICENSE.md "$(ARTIFACT_DIR)/"
 	printf '{"version":"%s","commit":"%s","build_epoch":%s,"build_date":"%s"}\n' "$(VERSION)" "$(BUILD_COMMIT)" "$(BUILD_EPOCH)" "$(BUILD_DATE)" > "$(ARTIFACT_DIR)/build-info.json"
 
@@ -32,6 +33,7 @@ release:
 	mkdir -p "$(ARTIFACT_DIR)/locales" "$(ARTIFACT_DIR)/data"
 	cp src/common/i18n/locales/*.json "$(ARTIFACT_DIR)/locales/"
 	cp src/data/site-policy-seed.csv "$(ARTIFACT_DIR)/data/"
+	cp src/data/public_suffix_list.dat "$(ARTIFACT_DIR)/data/"
 	cp LICENSE.md "$(ARTIFACT_DIR)/"
 	printf '{"version":"%s","commit":"%s","build_epoch":%s,"build_date":"%s"}\n' "$(VERSION)" "$(BUILD_COMMIT)" "$(BUILD_EPOCH)" "$(BUILD_DATE)" > "$(ARTIFACT_DIR)/build-info.json"
 

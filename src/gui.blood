@@ -12,6 +12,7 @@ pub struct Page {
     pub forward_label: str,
     pub site_settings_path: str,
     pub site_seed_path: str,
+    pub site_suffix_path: str,
 }
 
 struct State {
@@ -26,6 +27,7 @@ struct State {
     forward_label: str,
     site_settings_path: str,
     site_seed_path: str,
+    site_suffixes: str,
     site_settings: casbrowser.site_policy.SiteSettings,
     site_domain_input: ui.TextField,
     site_draft: casbrowser.site_policy.Policy,
@@ -331,10 +333,11 @@ fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) n
             }
         },
         .SaveSiteRule => {
-            let result = casbrowser.site_policy.with_rule(
+            let result = casbrowser.site_policy.with_validated_rule(
                 copy_site_settings(state.site_settings),
                 state.site_domain_input.value,
                 state.site_draft,
+                state.site_suffixes,
             )
             match result {
                 .Some(settings) => {
@@ -342,7 +345,7 @@ fn on(mut state: State, move message: Message, mut commands: ui.Cmds<Message>) n
                     state.site_domain_input = ui.TextField {}
                     state.site_draft = casbrowser.site_policy.defaults()
                 },
-                .None => state.status = "Enter a valid domain such as example.com."
+                .None => state.status = "Enter a registrable domain. Public suffixes such as com and co.uk cannot have site rules."
             }
         },
         .EditSiteRule { domain, policy } => {
@@ -373,7 +376,8 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.s
     if !window.is_open() { return 2u8 }
     defer window.close()
     let scene = ui.Scene.new<Message>(width, height)
-    let loaded_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path)?
+    let loaded_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path, page.site_suffix_path)?
+    let site_suffixes = std.sys.Fs.read_text(page.site_suffix_path)?
     let state = State {
         title: page.title,
         url: page.url,
@@ -386,6 +390,7 @@ pub fn run_page(move page: Page) -> u8 needs { ui.WindowHost, http.Client, std.s
         forward_label: page.forward_label,
         site_settings_path: page.site_settings_path,
         site_seed_path: page.site_seed_path,
+        site_suffixes,
         site_settings: loaded_settings,
         site_domain_input: ui.TextField {},
         site_draft: casbrowser.site_policy.defaults(),
@@ -413,6 +418,7 @@ test "GUI page state preserves shared engine output" {
         theme: ui.tokens.Theme.Light,
         site_settings_path: "/test/config/sites.csv",
         site_seed_path: "/test/data/site-policy-seed.csv",
+        site_suffix_path: "/test/data/public_suffix_list.dat",
         navigation_failed: "Could not load page",
         loading_label: "Loading…",
         back_label: "Back",
@@ -436,6 +442,7 @@ test "GUI navigation displays loading state and ignores repeated activation" {
         ),
         site_settings_path: "/test/config/sites.csv",
         site_seed_path: "/test/data/site-policy-seed.csv",
+        site_suffixes: "",
         site_settings: casbrowser.site_policy.SiteSettings {
             global: casbrowser.site_policy.defaults(),
             rules: Vec.new<casbrowser.site_policy.Rule>(),

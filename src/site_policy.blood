@@ -112,6 +112,31 @@ pub fn javascript_name(enabled: bool) -> str {
     if enabled { "enabled" } else { "disabled" }
 }
 
+pub fn is_public_suffix(input: str, list_data: str) -> bool {
+    let Some(domain) = normalize_domain(input) else { return false }
+    if domain == "localhost" { return false }
+    let domain_labels = domain.split(".").len()
+    let exact = false
+    let wildcard = false
+    let exception = false
+    for source_line in list_data.lines() {
+        let rule = std.text.ascii_lower_str(source_line.trim())
+        if rule.is_empty() || rule.starts_with("//") { continue }
+        if rule.starts_with("!") {
+            if rule[1..] == domain { exception = true }
+        } else if rule.starts_with("*.") {
+            let suffix = rule[2..].clone()
+            if domain.ends_with(".${suffix}") && domain_labels == suffix.split(".").len() + 1u64 {
+                wildcard = true
+            }
+        } else if rule == domain {
+            exact = true
+        }
+    }
+    if exception { return false }
+    exact || wildcard
+}
+
 priv fn parse_action(value: str) -> Option<CookieAction> {
     let normalized = std.text.ascii_lower_str(value.trim())
     if normalized == "allow" { return .Some(CookieAction.Allow) }
@@ -195,7 +220,7 @@ pub fn parse_seed(data: str) -> Vec<Rule> {
     rules
 }
 
-pub fn seeded(seed_data: str, settings_data: str) -> SiteSettings {
+pub fn seeded(seed_data: str, settings_data: str, suffix_data: str) -> SiteSettings {
     let user = parse_settings(settings_data)
     let rules = parse_seed(seed_data)
     let merged = Vec.new<Rule>()
@@ -203,7 +228,9 @@ pub fn seeded(seed_data: str, settings_data: str) -> SiteSettings {
         merged.push(Rule { domain: rule.domain.clone(), policy: rule.policy })
     }
     for rule in user.rules.view_of() {
-        merged = replace_rule(merged.view_of(), rule.domain, rule.policy)
+        if !is_public_suffix(rule.domain, suffix_data) {
+            merged = replace_rule(merged.view_of(), rule.domain, rule.policy)
+        }
     }
     SiteSettings { global: user.global, rules: merged }
 }
@@ -228,10 +255,11 @@ pub fn load(path: str) -> SiteSettings needs { std.sys.Fs } fails { std.sys.IoEr
     parse_settings(std.sys.Fs.read_text(path)?)
 }
 
-pub fn load_seeded(seed_path: str, settings_path: str) -> SiteSettings needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+pub fn load_seeded(seed_path: str, settings_path: str, suffix_path: str) -> SiteSettings needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let seed_data = if std.sys.Fs.exists(seed_path)? { std.sys.Fs.read_text(seed_path)? } else { "" }
     let settings_data = if std.sys.Fs.exists(settings_path)? { std.sys.Fs.read_text(settings_path)? } else { "" }
-    seeded(seed_data, settings_data)
+    let suffix_data = if std.sys.Fs.exists(suffix_path)? { std.sys.Fs.read_text(suffix_path)? } else { "" }
+    seeded(seed_data, settings_data, suffix_data)
 }
 
 pub fn with_rule(settings: SiteSettings, domain: str, policy: Policy) -> Option<SiteSettings> {
@@ -240,6 +268,11 @@ pub fn with_rule(settings: SiteSettings, domain: str, policy: Policy) -> Option<
         global: settings.global,
         rules: replace_rule(settings.rules.view_of(), normalized, policy),
     })
+}
+
+pub fn with_validated_rule(settings: SiteSettings, domain: str, policy: Policy, suffix_data: str) -> Option<SiteSettings> {
+    if is_public_suffix(domain, suffix_data) { return .None }
+    with_rule(settings, domain, policy)
 }
 
 pub fn without_rule(settings: SiteSettings, domain: str) -> Option<SiteSettings> {
@@ -260,12 +293,22 @@ test "site policy defaults allow first-party cookies and deny third-party cookie
 test "site policy seed loads valid domains and user settings override seeded rules" {
     let seed = "rank,domain,scope,javascript,first_party_cookies,third_party_cookies\n1,example.org,site_and_subdomains,allow,allow,deny\n2,invalid domain,site_and_subdomains,allow,allow,deny\n"
     let user = "global,disabled,deny,allow\nsite,example.org,enabled,allow,allow\n"
-    let settings = seeded(seed, user)
+    let settings = seeded(seed, user, "com\nuk\nco.uk\n*.ck\n!www.ck\n")
     assert settings.rules.len() == 1u64
     assert settings.rules[0].domain == "example.org"
     assert settings.rules[0].policy.javascript
     assert settings.global.javascript == false
     assert settings.global.third_party_cookies == CookieAction.Allow
+}
+
+test "site policy rejects exact and wildcard public suffixes but permits registrable domains" {
+    let suffixes = "com\nuk\nco.uk\n*.ck\n!www.ck\n"
+    assert is_public_suffix("com", suffixes)
+    assert is_public_suffix("co.uk", suffixes)
+    assert is_public_suffix("foo.ck", suffixes)
+    assert !is_public_suffix("example.co.uk", suffixes)
+    assert !is_public_suffix("www.ck", suffixes)
+    assert !is_public_suffix("localhost", suffixes)
 }
 
 

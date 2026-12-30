@@ -18,6 +18,7 @@ pub struct Page {
     bookmarks_already_saved: str,
     site_settings_path: str,
     site_seed_path: str,
+    site_suffix_path: str,
     theme: ui.tokens.Theme,
     palette: str,
 }
@@ -41,6 +42,7 @@ pub struct State {
     bookmarks: Vec<casbrowser.html.Link> = Vec.new<casbrowser.html.Link>(),
     site_settings_path: str = "",
     site_seed_path: str = "",
+    site_suffixes: str = "",
     site_settings: casbrowser.site_policy.SiteSettings = casbrowser.site_policy.SiteSettings {
         global: casbrowser.site_policy.defaults(),
         rules: Vec.new<casbrowser.site_policy.Rule>(),
@@ -339,17 +341,26 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
                 state.selected_site_rule = 0
             } else if tui.matches_chord(tui.chord('j', 0), event) {
                 let policy = casbrowser.site_policy.Policy { javascript: !current.javascript, first_party_cookies: current.first_party_cookies, third_party_cookies: current.third_party_cookies }
-                let Some(updated) = casbrowser.site_policy.with_rule(state.site_settings, host, policy) else { return .Redraw }
+                let Some(updated) = casbrowser.site_policy.with_validated_rule(state.site_settings, host, policy, state.site_suffixes) else {
+                    state.status = "Site rule rejected: enter a registrable domain, not a public suffix"
+                    return .Redraw
+                }
                 state.site_settings = updated
             } else if tui.matches_chord(tui.chord('c', 0), event) {
                 let action = if current.first_party_cookies is .Allow { casbrowser.site_policy.CookieAction.Deny } else { casbrowser.site_policy.CookieAction.Allow }
                 let policy = casbrowser.site_policy.Policy { javascript: current.javascript, first_party_cookies: action, third_party_cookies: current.third_party_cookies }
-                let Some(updated) = casbrowser.site_policy.with_rule(state.site_settings, host, policy) else { return .Redraw }
+                let Some(updated) = casbrowser.site_policy.with_validated_rule(state.site_settings, host, policy, state.site_suffixes) else {
+                    state.status = "Site rule rejected: enter a registrable domain, not a public suffix"
+                    return .Redraw
+                }
                 state.site_settings = updated
             } else if tui.matches_chord(tui.chord('t', 0), event) {
                 let action = if current.third_party_cookies is .Allow { casbrowser.site_policy.CookieAction.Deny } else { casbrowser.site_policy.CookieAction.Allow }
                 let policy = casbrowser.site_policy.Policy { javascript: current.javascript, first_party_cookies: current.first_party_cookies, third_party_cookies: action }
-                let Some(updated) = casbrowser.site_policy.with_rule(state.site_settings, host, policy) else { return .Redraw }
+                let Some(updated) = casbrowser.site_policy.with_validated_rule(state.site_settings, host, policy, state.site_suffixes) else {
+                    state.status = "Site rule rejected: enter a registrable domain, not a public suffix"
+                    return .Redraw
+                }
                 state.site_settings = updated
             } else {
                 return .None
@@ -394,7 +405,8 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
         let runtime = tui.Runtime.new<Message>(80, 24, page.theme, terminal.caps_from_env(), config)
         let selected_theme = casbrowser.palette.apply(tui.Runtime.theme(runtime), page.palette)
         tui.Runtime.set_theme(mut runtime, selected_theme)
-        let site_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path)?
+        let site_settings = casbrowser.site_policy.load_seeded(page.site_seed_path, page.site_settings_path, page.site_suffix_path)?
+        let site_suffixes = std.sys.Fs.read_text(page.site_suffix_path)?
         let wake = terminal.WakeChannel.open()
         defer terminal.WakeChannel.close(move wake)
         let inbox = std.sync.Channel.new<Message>(16)
@@ -417,6 +429,7 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
             bookmarks_already_saved: page.bookmarks_already_saved.clone(),
             site_settings_path: page.site_settings_path.clone(),
             site_seed_path: page.site_seed_path.clone(),
+            site_suffixes,
             site_settings,
             history: {
                 let entries = Vec.new<str>()

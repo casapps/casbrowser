@@ -134,8 +134,10 @@ must precede shipping codec, DRM, and VPN integrations.
   fetch and redirect boundaries, direct navigation, page links, bookmarks, and
   search templates; redirect downgrade and loop limits are enforced. Cookie,
   permission, certificate, and broader site-compatibility behavior remains.
-  Validate rules against the public suffix list and enforce effective policy
-  in navigation, script, and cookie paths. The GUI
+  Validate rules against the packaged Mozilla Public Suffix List and enforce
+  effective policy in navigation, script, and cookie paths. PSL validation
+  now rejects exact and wildcard public suffixes, honors exceptions, and
+  permits localhost; the GUI
   editor accepts arbitrary domains. The TUI shows saved rules and can select,
   modify, and delete them; new TUI rules are created for the currently open
   site. Direct arbitrary-domain entry in the TUI remains a parity gap.

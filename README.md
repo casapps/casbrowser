@@ -195,6 +195,9 @@ The bundled site list is derived from the Majestic Million published by
 Majestic-12 Ltd. under CC BY 3.0. CasBrowser selects its first 250 global ranks,
 lowercases the domain names, and adds its own policy defaults. See
 [`LICENSE.md`](LICENSE.md) for attribution and the license link.
+Custom site rules are also checked against Mozilla's Public Suffix List; its
+version, MPL 2.0 license, and source are documented in
+[`docs/public-suffix-list.md`](docs/public-suffix-list.md).
 
 ## Development
 
