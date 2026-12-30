@@ -181,9 +181,10 @@ are not implemented yet.
 Locale selection follows `LC_ALL` and `LANG`; the default locale is English.
 The browser settings surface is named **Settings**. GUI Settings > Site
 supports global JavaScript and cookie controls plus add, edit, and delete
-site-domain rules. The TUI supports global controls and overrides for the
-current site. These settings are saved in `sites.csv`; policy enforcement in
-the page engine and loading the top-250 seed are still in progress. The seed
+site-domain rules. The TUI supports global controls, current-site overrides,
+and selection, modification, and deletion of saved site rules. These settings
+are saved in `sites.csv`; policy enforcement in the page engine and
+loading the top-250 seed are still in progress. The seed
 and its ranking provenance are documented in
 [`docs/site-policy-seed.md`](docs/site-policy-seed.md).
 

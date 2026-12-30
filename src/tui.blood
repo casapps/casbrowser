@@ -43,6 +43,8 @@ pub struct State {
         global: casbrowser.site_policy.defaults(),
         rules: Vec.new<casbrowser.site_policy.Rule>(),
     },
+    selected_site_rule: u64 = 0,
+    site_rule_selected: bool = false,
     selected_link: u64 = 0,
     history: Vec<str> = Vec.new<str>(),
     history_cursor: u64 = 0,
@@ -62,7 +64,7 @@ fn draw(state: State, mut view: tui.View<Message>) {
         if state.show_site_settings {
             v.text("Settings > Site", .{ bold: true })
             v.text("1 global JavaScript; 2 first-party cookies; 3 third-party cookies")
-            v.text("j/c/t current site; d delete current site rule; s return")
+            v.text("j/c/t change selected site; r next saved rule; e current site; d delete; s return")
         } else if state.show_licenses {
             v.text(state.license_title, .{ bold: true })
         } else if state.show_bookmarks {
@@ -85,7 +87,9 @@ fn draw(state: State, mut view: tui.View<Message>) {
                 v.text_untrusted("First-party cookies: ${casbrowser.site_policy.action_name(policy.first_party_cookies)}")
                 v.text_untrusted("Third-party cookies: ${casbrowser.site_policy.action_name(policy.third_party_cookies)}")
                 for rule in state.site_settings.rules.view_of() {
-                    v.text_untrusted("${rule.domain}: JS ${casbrowser.site_policy.javascript_name(rule.policy.javascript)}, first-party ${casbrowser.site_policy.action_name(rule.policy.first_party_cookies)}, third-party ${casbrowser.site_policy.action_name(rule.policy.third_party_cookies)}")
+                    let selected = state.site_rule_selected && state.site_settings.rules[state.selected_site_rule].domain == rule.domain
+                    let marker = if selected { "> " } else { "  " }
+                    v.text_untrusted("${marker}${rule.domain}: JS ${casbrowser.site_policy.javascript_name(rule.policy.javascript)}, first-party ${casbrowser.site_policy.action_name(rule.policy.first_party_cookies)}, third-party ${casbrowser.site_policy.action_name(rule.policy.third_party_cookies)}")
                 }
             } else if state.show_licenses {
                 v.text_untrusted(state.license_body)
@@ -281,6 +285,25 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
         return .Redraw
     }
     if state.show_site_settings {
+        if tui.matches_chord(tui.chord('r', 0), event) {
+            if state.site_settings.rules.is_empty() {
+                state.status = "No saved site rules"
+            } else {
+                state.selected_site_rule = if state.site_rule_selected {
+                    (state.selected_site_rule + 1u64) % state.site_settings.rules.len()
+                } else {
+                    0u64
+                }
+                state.site_rule_selected = true
+                state.status = "Selected saved site rule"
+            }
+            return .Redraw
+        }
+        if tui.matches_chord(tui.chord('e', 0), event) {
+            state.site_rule_selected = false
+            state.status = "Editing current site"
+            return .Redraw
+        }
         if tui.matches_chord(tui.chord('1', 0), event) {
             state.site_settings.global = casbrowser.site_policy.Policy {
                 javascript: !state.site_settings.global.javascript,
@@ -292,14 +315,26 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
         } else if tui.matches_chord(tui.chord('3', 0), event) {
             state.site_settings.global.third_party_cookies = if state.site_settings.global.third_party_cookies is .Allow { .Deny } else { .Allow }
         } else {
-            let Some(host) = casbrowser.site_policy.host_from_url(state.url) else {
-                state.status = "Open an HTTP or HTTPS site to edit its policy"
-                return .Redraw
+            let host = if state.site_rule_selected {
+                if state.selected_site_rule >= state.site_settings.rules.len() {
+                    state.site_rule_selected = false
+                    state.status = "Editing current site"
+                    return .Redraw
+                }
+                state.site_settings.rules[state.selected_site_rule].domain.clone()
+            } else {
+                let Some(current_host) = casbrowser.site_policy.host_from_url(state.url) else {
+                    state.status = "Open an HTTP or HTTPS site to edit its policy"
+                    return .Redraw
+                }
+                current_host
             }
             let current = casbrowser.site_policy.effective(state.site_settings.global, state.site_settings.rules.view_of(), host)
             if tui.matches_chord(tui.chord('d', 0), event) {
                 let Some(updated) = casbrowser.site_policy.without_rule(state.site_settings, host) else { return .Redraw }
                 state.site_settings = updated
+                state.site_rule_selected = false
+                state.selected_site_rule = 0
             } else if tui.matches_chord(tui.chord('j', 0), event) {
                 let policy = casbrowser.site_policy.Policy { javascript: !current.javascript, first_party_cookies: current.first_party_cookies, third_party_cookies: current.third_party_cookies }
                 let Some(updated) = casbrowser.site_policy.with_rule(state.site_settings, host, policy) else { return .Redraw }

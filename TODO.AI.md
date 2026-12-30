@@ -134,8 +134,9 @@ must precede shipping codec, DRM, and VPN integrations.
   permission, certificate, and broader site-compatibility behavior remains.
   Validate rules against the public suffix list, load the site seed, and
   enforce effective policy in navigation, script, and cookie paths. The GUI
-  editor accepts arbitrary domains; add arbitrary-domain editing and a visible
-  rule list to the TUI for full surface parity.
+  editor accepts arbitrary domains. The TUI shows saved rules and can select,
+  modify, and delete them; new TUI rules are created for the currently open
+  site. Direct arbitrary-domain entry in the TUI remains a parity gap.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI.
