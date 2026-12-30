@@ -48,13 +48,16 @@ test "TUI Site settings view shows global and current-site policy" {
         },
         selected_site_rule: 0,
         site_rule_selected: true,
+        site_domain_input: tui.TextInputState.single_line().with_text("example.org"),
         show_site_settings: true,
     }
     let app = tui.TestApp.new<Message>(70, 16)
     app.draw { mut view => draw(mut state, mut view) }
     assert app.contains("Settings > Site")
+    assert app.contains("Site domain:")
+    assert app.contains("example.org")
     assert app.contains("Global JavaScript: enabled")
-    assert app.contains("Current site: example.org")
+    assert app.contains("Selected domain: example.org")
     assert app.contains("JavaScript: disabled")
     assert app.contains("> example.org: JS disabled")
 }

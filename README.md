@@ -91,6 +91,11 @@ In the TUI, press `m` to save the current page and `g` to open or close the
 bookmark list. In the list, `n` selects a bookmark, `o` opens it, and `g`
 returns to the page.
 
+Open Settings > Site with `s`. Enter a registrable domain to create or edit a
+rule; the rule applies to that domain and its subdomains. Use Ctrl+W to save,
+`r` to select a saved rule, and `d` to delete the entered rule. JavaScript and
+first-party/third-party cookie controls update the selected domain.
+
 Manage local bookmarks from the CLI:
 
 ```sh

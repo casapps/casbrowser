@@ -140,7 +140,8 @@ must precede shipping codec, DRM, and VPN integrations.
   permits localhost; the GUI
   editor accepts arbitrary domains. The TUI shows saved rules and can select,
   modify, and delete them; new TUI rules are created for the currently open
-  site. Direct arbitrary-domain entry in the TUI remains a parity gap.
+  site. The TUI also accepts direct registrable-domain entry, validates it
+  against the packaged PSL, and can save a site rule with Ctrl+W.
 - [ ] Build developer tools for DOM/CSS inspection, JavaScript debugging,
   network and storage inspection, responsive viewports, and performance and
   accessibility diagnostics across GUI and TUI.

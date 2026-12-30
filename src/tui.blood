@@ -50,6 +50,7 @@ pub struct State {
         template: "https://scour.li/search?q={query}&category=general",
     },
     search_template_input: tui.TextInputState = tui.TextInputState.single_line(),
+    site_domain_input: tui.TextInputState = tui.TextInputState.single_line(),
     site_settings: casbrowser.site_policy.SiteSettings = casbrowser.site_policy.SiteSettings {
         global: casbrowser.site_policy.defaults(),
         rules: Vec.new<casbrowser.site_policy.Rule>(),
@@ -82,7 +83,9 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
         } else if state.show_site_settings {
             v.text("Settings > Site", .{ bold: true })
             v.text("1 global JavaScript; 2 first-party cookies; 3 third-party cookies")
-            v.text("j/c/t change selected site; r next saved rule; e current site; d delete; p Search; s return")
+            v.text("j/c/t edit domain; Ctrl+W save; r next rule; e current site; d delete; p Search; s return")
+            v.text("Site domain:")
+            tui.text_input(mut v, "site_domain", mut state.site_domain_input, "example.com")
         } else if state.show_licenses {
             v.text(state.license_title, .{ bold: true })
         } else if state.show_bookmarks {
@@ -98,14 +101,17 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
                 v.text_untrusted("Global JavaScript: ${casbrowser.site_policy.javascript_name(state.site_settings.global.javascript)}")
                 v.text_untrusted("First-party cookies: ${casbrowser.site_policy.action_name(state.site_settings.global.first_party_cookies)}")
                 v.text_untrusted("Third-party cookies: ${casbrowser.site_policy.action_name(state.site_settings.global.third_party_cookies)}")
-                let host = casbrowser.site_policy.host_from_url(state.url).unwrap_or("current site")
+                let entered_host = state.site_domain_input.text()
+                let selected_domain = !entered_host.trim().is_empty()
+                let host = if selected_domain { entered_host } else { casbrowser.site_policy.host_from_url(state.url).unwrap_or("current site") }
                 let policy = casbrowser.site_policy.effective(state.site_settings.global, state.site_settings.rules.view_of(), host)
-                v.text_untrusted("Current site: ${host}")
+                let host_label = if selected_domain { "Selected domain" } else { "Current site" }
+                v.text_untrusted("${host_label}: ${host}")
                 v.text_untrusted("JavaScript: ${casbrowser.site_policy.javascript_name(policy.javascript)}")
                 v.text_untrusted("First-party cookies: ${casbrowser.site_policy.action_name(policy.first_party_cookies)}")
                 v.text_untrusted("Third-party cookies: ${casbrowser.site_policy.action_name(policy.third_party_cookies)}")
                 for rule in state.site_settings.rules.view_of() {
-                    let selected = state.site_rule_selected && state.site_settings.rules[state.selected_site_rule].domain == rule.domain
+                    let selected = host == rule.domain
                     let marker = if selected { "> " } else { "  " }
                     v.text_untrusted("${marker}${rule.domain}: JS ${casbrowser.site_policy.javascript_name(rule.policy.javascript)}, first-party ${casbrowser.site_policy.action_name(rule.policy.first_party_cookies)}, third-party ${casbrowser.site_policy.action_name(rule.policy.third_party_cookies)}")
                 }
@@ -295,6 +301,18 @@ fn move_history(mut state: State, backward: bool) -> tui.Action needs { http.Cli
     load_url(mut state, target, false, .Some(target_cursor))
 }
 
+fn save_site_settings(mut state: State) -> tui.Action needs { std.sys.Fs } {
+    let saved = try {
+        casbrowser.site_policy.save(state.site_settings_path, state.site_settings)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+        std.Malformed { .. } => false,
+    }
+    state.status = if saved { "Site settings saved" } else { "Could not save site settings" }
+    .Redraw
+}
+
 fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action needs { http.Client, std.sys.Fs } {
     if tui.matches_chord(tui.chord('q', 0), event) { return .Quit }
     if state.show_search_settings {
@@ -378,14 +396,33 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
                     0u64
                 }
                 state.site_rule_selected = true
+                state.site_domain_input.set_text(state.site_settings.rules[state.selected_site_rule].domain.clone())
                 state.status = "Selected saved site rule"
             }
             return .Redraw
         }
         if tui.matches_chord(tui.chord('e', 0), event) {
             state.site_rule_selected = false
-            state.status = "Editing current site"
+            let host = casbrowser.site_policy.host_from_url(state.url).unwrap_or("")
+            state.site_domain_input.set_text(host.clone())
+            state.status = if host.is_empty() { "Enter a registrable site domain" } else { "Editing current site" }
             return .Redraw
+        }
+        if tui.matches_chord(tui.chord('w', terminal.MOD_CTRL), event) {
+            let host = state.site_domain_input.text().trim()
+            let Some(validated) = casbrowser.site_policy.with_validated_rule(
+                state.site_settings,
+                host,
+                casbrowser.site_policy.effective(state.site_settings.global, state.site_settings.rules.view_of(), host),
+                state.site_suffixes,
+            ) else {
+                state.status = "Site rule rejected: enter a registrable domain, not a public suffix"
+                return .Redraw
+            }
+            state.site_settings = validated
+            state.site_rule_selected = false
+            state.status = "Site settings saved"
+            return save_site_settings(mut state)
         }
         if tui.matches_chord(tui.chord('1', 0), event) {
             state.site_settings.global = casbrowser.site_policy.Policy {
@@ -398,7 +435,10 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
         } else if tui.matches_chord(tui.chord('3', 0), event) {
             state.site_settings.global.third_party_cookies = if state.site_settings.global.third_party_cookies is .Allow { .Deny } else { .Allow }
         } else {
-            let host = if state.site_rule_selected {
+            let entered_host = state.site_domain_input.text().trim()
+            let host = if !entered_host.is_empty() {
+                entered_host
+            } else if state.site_rule_selected {
                 if state.selected_site_rule >= state.site_settings.rules.len() {
                     state.site_rule_selected = false
                     state.status = "Editing current site"
@@ -445,15 +485,7 @@ fn on_event(mut state: State, event: terminal.Event, _bytes: [u8]) -> tui.Action
                 return .None
             }
         }
-        let saved = try {
-            casbrowser.site_policy.save(state.site_settings_path, state.site_settings)?
-            true
-        } catch {
-            std.sys.IoError { .. } => false,
-            std.Malformed { .. } => false,
-        }
-        state.status = if saved { "Site settings saved" } else { "Could not save site settings" }
-        return .Redraw
+        return save_site_settings(mut state)
     }
     if tui.matches_chord(tui.chord('l', 0), event) {
         state.show_licenses = !state.show_licenses
