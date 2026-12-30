@@ -156,7 +156,16 @@ pub fn tokenize(source: str) -> Vec<Token> {
                 if current == 10u8 || current == 13u8 { break }
                 if current == 92u8 {
                     position = position + 1u64
-                    if position >= source.len() || source.byte(position) == 10u8 || source.byte(position) == 13u8 { break }
+                    if position >= source.len() { break }
+                    if source.byte(position) == 10u8 {
+                        position = position + 1u64
+                        continue
+                    }
+                    if source.byte(position) == 13u8 {
+                        position = position + 1u64
+                        if position < source.len() && source.byte(position) == 10u8 { position = position + 1u64 }
+                        continue
+                    }
                 }
                 position = position + 1u64
             }
@@ -209,4 +218,9 @@ test "JavaScript lexer marks unterminated strings and block comments invalid" {
     assert string_tokens[0].kind == TokenKind.Invalid
     let comment_tokens = tokenize("/* unfinished")
     assert comment_tokens[0].kind == TokenKind.Invalid
+}
+
+test "JavaScript lexer accepts escaped string line continuations" {
+    let tokens = tokenize("'first\\\nsecond'")
+    assert tokens[0].kind == TokenKind.String
 }
