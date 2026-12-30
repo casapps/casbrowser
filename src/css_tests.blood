@@ -91,6 +91,18 @@ test "CSS root pseudo-class matches the document element in compound selectors" 
     assert computed_property_with_ancestors(rules.view_of(), "", root, [], "display").unwrap_or("") == "none"
 }
 
+test "CSS not pseudo-class excludes matching simple selectors in compounds" {
+    let plain = MatchContext { tag: "p", id: "", classes: "copy", attributes: "p class='copy'" }
+    let muted = MatchContext { tag: "p", id: "", classes: "copy muted", attributes: "p class='copy muted'" }
+    assert matches_selector("p:not(.muted)", plain, [])
+    assert matches_selector("p:not(.muted).copy", plain, [])
+    assert !matches_selector("p:not(.muted)", muted, [])
+    assert !matches_selector("p:not([class~='copy'])", plain, [])
+    assert !matches_selector("p:not(.copy .nested)", plain, [])
+    assert specificity(":not(.muted)") == specificity(".muted")
+    assert specificity("p:not(#hero)") == specificity("p#hero")
+}
+
 test "CSS combinator rules participate in specificity and source order" {
     let rules = parse_stylesheet("main a { display: none } .card a { display: block } main .card > a { display: none }")
     let ancestors = Vec.new<AncestorContext>()

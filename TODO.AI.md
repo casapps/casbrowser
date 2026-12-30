@@ -78,7 +78,8 @@ must precede shipping codec, DRM, and VPN integrations.
   levels, with a 4,096-level regression test; broader engine and configurable
   limits remain. CSS descendant and child selectors now match through the
   Blood-owned HTML tree and affect the text/link projection; attribute selector
-  operators, explicit ASCII case flags, and `:root` are also applied. The
+  operators, explicit ASCII case flags, `:root`, and simple-selector `:not()`
+  are also applied. The
   remaining standards selectors, cascade, layout, and painting pipeline remain.
   Script extraction now records inline/external sources, classic/module type,
   async/defer, nomodule, integrity, and crossorigin metadata; DevTools lists

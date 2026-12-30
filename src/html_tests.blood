@@ -129,6 +129,11 @@ test "embedded stylesheets apply ASCII case-insensitive attribute selectors" {
     assert page_content(document)?.text == "Visible"
 }
 
+test "embedded stylesheets apply not selectors to page projection" {
+    let document = parse("<style>p:not(.keep) { display: none }</style><p>Hidden</p><p class='keep'>Visible</p>")
+    assert page_content(document)?.text == "Visible"
+}
+
 test "embedded stylesheets apply descendant and child combinators to page content" {
     let document = parse("<style>main .card > a { display:none } main > a { visibility:hidden }</style><main><section class='card'><a href='/nested'>Hidden link</a></section><a href='/direct'>Direct link</a></main><a href='/outside'>Outside link</a>")
     let content = page_content(document)?

@@ -23,6 +23,14 @@ pub struct AncestorContext {
     pub attributes: str,
 }
 
+@derive(Copy)
+struct NotPseudoRange {
+    start: u64,
+    value_start: u64,
+    value_end: u64,
+    end: u64,
+}
+
 struct DeclarationValue {
     value: str,
     important: bool,
@@ -244,20 +252,111 @@ fn root_pseudo_position(selector: str) -> Option<u64> {
     .None
 }
 
+fn not_pseudo_range(selector: str) -> Option<NotPseudoRange> {
+    let position = 0u64
+    let bracket_depth = 0u64
+    let quote = 0u8
+    while position + 5u64 <= selector.len() {
+        let byte = selector.byte(position)
+        if quote != 0u8 {
+            if byte == quote && (position == 0u64 || selector.byte(position - 1u64) != 92u8) { quote = 0u8 }
+            position = position + 1u64
+            continue
+        }
+        if bracket_depth > 0u64 && (byte == 34u8 || byte == 39u8) { quote = byte; position = position + 1u64; continue }
+        if byte == 91u8 { bracket_depth = bracket_depth + 1u64 }
+        else if byte == 93u8 && bracket_depth > 0u64 { bracket_depth = bracket_depth - 1u64 }
+        else if bracket_depth == 0u64 && byte == 58u8 &&
+            std.text.ascii_lower_str(selector[position..position + 5u64].clone()) == ":not(" {
+            let value_start = position + 5u64
+            let value_end = value_start
+            let inner_quote = 0u8
+            let inner_brackets = 0u64
+            while value_end < selector.len() {
+                let current = selector.byte(value_end)
+                if inner_quote != 0u8 {
+                    if current == 92u8 { value_end = value_end + 2u64; continue }
+                    if current == inner_quote { inner_quote = 0u8 }
+                } else if inner_brackets > 0u64 && (current == 34u8 || current == 39u8) {
+                    inner_quote = current
+                } else if current == 91u8 {
+                    inner_brackets = inner_brackets + 1u64
+                } else if current == 93u8 && inner_brackets > 0u64 {
+                    inner_brackets = inner_brackets - 1u64
+                } else if inner_brackets == 0u64 && current == 40u8 {
+                    return .None
+                } else if inner_brackets == 0u64 && current == 41u8 {
+                    return .Some(NotPseudoRange { start: position, value_start, value_end, end: value_end + 1u64 })
+                }
+                value_end = value_end + 1u64
+            }
+            return .None
+        }
+        position = position + 1u64
+    }
+    .None
+}
+
+fn simple_not_argument(selector: str) -> bool {
+    if selector.is_empty() { return false }
+    let position = 0u64
+    let bracket_depth = 0u64
+    let quote = 0u8
+    while position < selector.len() {
+        let byte = selector.byte(position)
+        if quote != 0u8 {
+            if byte == 92u8 { position = position + 2u64; continue }
+            if byte == quote { quote = 0u8 }
+        } else if bracket_depth > 0u64 && (byte == 34u8 || byte == 39u8) {
+            quote = byte
+        } else if byte == 91u8 {
+            bracket_depth = bracket_depth + 1u64
+        } else if byte == 93u8 && bracket_depth > 0u64 {
+            bracket_depth = bracket_depth - 1u64
+        } else if bracket_depth == 0u64 && (is_selector_space(byte) || byte == 44u8 || byte == 62u8 || byte == 58u8) {
+            return false
+        }
+        position = position + 1u64
+    }
+    bracket_depth == 0u64 && quote == 0u8
+}
+
+fn matches_compound_selector(selector: str, context: MatchContext, is_root: bool, depth: u64) -> bool {
+    if depth >= 32u64 { return false }
+    match not_pseudo_range(selector) {
+        .Some(not_range) => {
+            let before = selector[0..not_range.start].trim()
+            let excluded = selector[not_range.value_start..not_range.value_end].trim()
+            let after = selector[not_range.end..].trim()
+            if !simple_not_argument(excluded) { return false }
+            return (before.is_empty() || matches_compound_selector(before, context, is_root, depth + 1u64)) &&
+                !matches_simple_selector(excluded, context) &&
+                (after.is_empty() || matches_compound_selector(after, context, is_root, depth + 1u64))
+        },
+        .None => (),
+    }
+    match root_pseudo_position(selector) {
+        .Some(root_at) => {
+            if !is_root { return false }
+            let before = selector[0..root_at].trim()
+            let after = selector[root_at + 5u64..].trim()
+            return (before.is_empty() || matches_compound_selector(before, context, is_root, depth + 1u64)) &&
+                (after.is_empty() || matches_compound_selector(after, context, is_root, depth + 1u64))
+        },
+        .None => (),
+    }
+    matches_simple_selector(selector.trim(), context)
+}
+
 fn matches_selector_at(selector: str, context: MatchContext, ancestors: [AncestorContext], depth: u64) -> bool {
     if depth >= 64u64 { return false }
     let Some((split, child)) = last_combinator(selector) else {
-        let Some(root_at) = root_pseudo_position(selector) else { return matches_simple_selector(selector.trim(), context) }
-        if !ancestors.is_empty() { return false }
-        let before = selector[0..root_at].trim()
-        let after = selector[root_at + 5u64..].trim()
-        return (before.is_empty() || matches_simple_selector(before, context)) &&
-            (after.is_empty() || matches_simple_selector(after, context))
+        return matches_compound_selector(selector.trim(), context, ancestors.is_empty(), depth)
     }
     let left = selector[0..split].trim()
     let right_start = if child { split + 1u64 } else { split }
     let right = selector[right_start..].trim()
-    if left.is_empty() || right.is_empty() || !matches_simple_selector(right, context) { return false }
+    if left.is_empty() || right.is_empty() || !matches_compound_selector(right, context, ancestors.is_empty(), depth) { return false }
     if child {
         if ancestors.is_empty() { return false }
         let parent_index = ancestors.len() - 1u64
@@ -336,13 +435,19 @@ fn specificity(selector: str) -> u64 {
         if byte == 91u8 { score = score + 10; bracket_depth = bracket_depth + 1u64; compound_start = false }
         else if byte == 93u8 && bracket_depth > 0u64 { bracket_depth = bracket_depth - 1u64 }
         else if bracket_depth == 0u64 && (is_selector_space(byte) || byte == 62u8) { compound_start = true }
-        else if bracket_depth == 0u64 && compound_start && byte != 46u8 && byte != 35u8 && byte != 42u8 {
-            score = score + 1
-            compound_start = false
-        }
         else if bracket_depth == 0u64 && byte == 58u8 && position + 5u64 <= selector.len() &&
             std.text.ascii_lower_str(selector[position..position + 5u64].clone()) == ":root" {
             score = score + 10u64
+            compound_start = false
+        }
+        else if bracket_depth == 0u64 && byte == 58u8 && position + 5u64 <= selector.len() &&
+            std.text.ascii_lower_str(selector[position..position + 5u64].clone()) == ":not(" {
+            position = position + 5u64
+            compound_start = true
+            continue
+        }
+        else if bracket_depth == 0u64 && compound_start && byte != 46u8 && byte != 35u8 && byte != 42u8 {
+            score = score + 1
             compound_start = false
         }
         else if bracket_depth == 0u64 && byte == 35u8 { score = score + 100; compound_start = false }
