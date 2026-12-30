@@ -77,9 +77,10 @@ must precede shipping codec, DRM, and VPN integrations.
   cap each response at 64 MiB. HTML tree construction now caps nesting at 256
   levels, with a 4,096-level regression test; broader engine and configurable
   limits remain. CSS descendant and child selectors now match through the
-  Blood-owned HTML tree and affect the text/link projection; the standards
-  cascade, layout, and painting pipeline remain. Script extraction now records
-  inline/external sources, classic/module type, async/defer, nomodule,
+  Blood-owned HTML tree and affect the text/link projection; attribute selector
+  operators and explicit ASCII case flags are also applied. The remaining
+  standards selectors, cascade, layout, and painting pipeline remain. Script
+  extraction now records inline/external sources, classic/module type, async/defer, nomodule,
   integrity, and crossorigin metadata; DevTools lists script type and loading
   metadata. A bounded Blood-owned JavaScript lexer now reports token and invalid
   token counts for inline classic/module scripts in DevTools. It is not a parser

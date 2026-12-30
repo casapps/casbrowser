@@ -261,20 +261,35 @@ fn matches_attribute_selector(selector: str, attributes: str) -> bool {
     let name = selector[0..name_end].trim()
     let raw_expected = selector[equals_at + 1..].trim()
     if name.is_empty() || raw_expected.is_empty() { return false }
-    let expected = if raw_expected.len() >= 2 &&
-        ((raw_expected.byte(0) == 34u8 && raw_expected.byte(raw_expected.len() - 1) == 34u8) ||
-        (raw_expected.byte(0) == 39u8 && raw_expected.byte(raw_expected.len() - 1) == 39u8)) {
-        raw_expected[1..raw_expected.len() - 1].clone()
+    let expected = ""
+    let case_insensitive = false
+    if raw_expected.byte(0) == 34u8 || raw_expected.byte(0) == 39u8 {
+        let quote = raw_expected.byte(0)
+        let value_end = 1u64
+        while value_end < raw_expected.len() && raw_expected.byte(value_end) != quote { value_end = value_end + 1u64 }
+        if value_end >= raw_expected.len() { return false }
+        expected = raw_expected[1..value_end].clone()
+        let flag = std.text.ascii_lower_str(raw_expected[value_end + 1u64..].trim())
+        if flag == "i" { case_insensitive = true }
+        else if !flag.is_empty() && flag != "s" { return false }
     } else {
-        raw_expected.clone()
+        let value_end = 0u64
+        while value_end < raw_expected.len() && !is_selector_space(raw_expected.byte(value_end)) { value_end = value_end + 1u64 }
+        expected = raw_expected[0..value_end].clone()
+        let flag = std.text.ascii_lower_str(raw_expected[value_end..].trim())
+        if flag == "i" { case_insensitive = true }
+        else if !flag.is_empty() && flag != "s" { return false }
     }
+    if expected.is_empty() { return false }
     let Some(actual) = casbrowser.html.attribute(attributes, name) else { return false }
-    if operator == "=" { return actual == expected }
-    if operator == "~=" { return class_contains(actual, expected) }
-    if operator == "|=" { return actual == expected || actual.starts_with("${expected}-") }
-    if operator == "^=" { return actual.starts_with(expected) }
-    if operator == "$=" { return actual.ends_with(expected) }
-    if operator == "*=" { return actual.contains(expected) }
+    let compared_actual = if case_insensitive { std.text.ascii_lower_str(actual) } else { actual }
+    let compared_expected = if case_insensitive { std.text.ascii_lower_str(expected) } else { expected }
+    if operator == "=" { return compared_actual == compared_expected }
+    if operator == "~=" { return class_contains(compared_actual, compared_expected) }
+    if operator == "|=" { return compared_actual == compared_expected || compared_actual.starts_with("${compared_expected}-") }
+    if operator == "^=" { return compared_actual.starts_with(compared_expected) }
+    if operator == "$=" { return compared_actual.ends_with(compared_expected) }
+    if operator == "*=" { return compared_actual.contains(compared_expected) }
     false
 }
 

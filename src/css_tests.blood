@@ -46,6 +46,14 @@ test "CSS attribute selectors match presence and standard string operators" {
     assert !matches_simple_selector("[href='https://example.org/']", context)
 }
 
+test "CSS attribute selectors support explicit ASCII case flags" {
+    let context = MatchContext { tag: "button", id: "", classes: "", attributes: "button title='Save Report'" }
+    assert matches_simple_selector("[title='save report' i]", context)
+    assert matches_simple_selector("[title='Save Report' s]", context)
+    assert !matches_simple_selector("[title='save report' s]", context)
+    assert !matches_simple_selector("[title='save report' x]", context)
+}
+
 test "computed CSS follows specificity, source order, and important priority" {
     let rules = parse_stylesheet("p { display: block } .hidden { display: none } #visible { display: block } .hidden { display: block !important }")
     let context = MatchContext { tag: "p", id: "", classes: "hidden", attributes: "p class='hidden'" }

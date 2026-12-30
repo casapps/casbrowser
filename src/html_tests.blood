@@ -124,6 +124,11 @@ test "embedded stylesheets match HTML attribute selectors" {
     assert links_text(content.links.view_of())? == "• Visible — /shown\n"
 }
 
+test "embedded stylesheets apply ASCII case-insensitive attribute selectors" {
+    let document = parse("<style>[aria-label='ALERT' i] { display: none }</style><div aria-label='alert'>Hidden</div><div aria-label='Notice'>Visible</div>")
+    assert page_content(document)?.text == "Visible"
+}
+
 test "embedded stylesheets apply descendant and child combinators to page content" {
     let document = parse("<style>main .card > a { display:none } main > a { visibility:hidden }</style><main><section class='card'><a href='/nested'>Hidden link</a></section><a href='/direct'>Direct link</a></main><a href='/outside'>Outside link</a>")
     let content = page_content(document)?
