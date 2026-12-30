@@ -76,7 +76,10 @@ must precede shipping codec, DRM, and VPN integrations.
   levels, with a 4,096-level regression test; broader engine and configurable
   limits remain. CSS descendant and child selectors now match through the
   Blood-owned HTML tree and affect the text/link projection; the standards
-  cascade, layout, and painting pipeline remain.
+  cascade, layout, and painting pipeline remain. Script extraction now records
+  inline/external sources, classic/module type, async/defer, nomodule,
+  integrity, and crossorigin metadata; DevTools lists script type and loading
+  metadata. No JavaScript is executed yet.
 - [ ] Define GUI and TUI rendering behavior over the shared engine, including
   terminal input, scrolling, forms, canvas, graphics, and accessibility.
 - [ ] Specify accessible interaction requirements for the full browser UI and

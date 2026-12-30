@@ -17,6 +17,17 @@ pub enum Node {
     Doctype { data: str },
 }
 
+pub struct ScriptElement {
+    pub kind: str,
+    pub source_url: str,
+    pub source: str,
+    pub async_loading: bool,
+    pub deferred: bool,
+    pub no_module: bool,
+    pub integrity: str,
+    pub cross_origin: str,
+}
+
 pub struct Document {
     pub nodes: Vec<Node>,
 }
@@ -343,6 +354,38 @@ fn collect_raw_text(nodes: [Node]) -> std.bytes.Bytes {
     output
 }
 
+fn collect_scripts(nodes: [Node], mut found: Vec<ScriptElement>) {
+    for node in nodes {
+        match node {
+            Node.Element { tag, attributes, children, .. } => {
+                if same_name(tag, "script") {
+                    if found.len() >= 1000u64 { return }
+                    let source = collect_raw_text(children.view_of()).to_str() ?? ""
+                    found.push(ScriptElement {
+                        kind: attribute(attributes, "type").unwrap_or("classic"),
+                        source_url: attribute(attributes, "src").unwrap_or(""),
+                        source,
+                        async_loading: attribute(attributes, "async").is_some(),
+                        deferred: attribute(attributes, "defer").is_some(),
+                        no_module: attribute(attributes, "nomodule").is_some(),
+                        integrity: attribute(attributes, "integrity").unwrap_or(""),
+                        cross_origin: attribute(attributes, "crossorigin").unwrap_or(""),
+                    })
+                } else {
+                    collect_scripts(children.view_of(), mut found)
+                }
+            },
+            _ => (),
+        }
+    }
+}
+
+pub fn script_elements(document: Document) -> Vec<ScriptElement> {
+    let found = Vec.new<ScriptElement>()
+    collect_scripts(document.nodes.view_of(), mut found)
+    found
+}
+
 fn collect_style_rules(nodes: [Node], mut rules: Vec<casbrowser.css.Rule>) fails { std.Malformed } {
     for node in nodes {
         match node {
@@ -585,7 +628,7 @@ fn append_css_outline(nodes: [Node], mut count: u64, mut output: std.bytes.Bytes
     }
 }
 
-pub fn css_outline(document: Document) -> str fails { std.Malformed } {
+pub fn developer_outline(document: Document) -> str fails { std.Malformed } {
     let output = std.bytes.Bytes.new()
     let count = 0u64
     append_css_outline(document.nodes.view_of(), mut count, mut output)?
@@ -597,6 +640,32 @@ pub fn css_outline(document: Document) -> str fails { std.Malformed } {
     if computed.len() > 0u64 {
         output.push_str("Computed supported properties:\n")
         output.push_bytes(computed.view_of())
+    }
+    let scripts = script_elements(document)
+    if !scripts.is_empty() {
+        output.push_str("Script elements (not executed):\n")
+        for script in scripts.view_of() {
+            if output.len() >= 1_000_000u64 { break }
+            if script.kind.len() <= 128u64 { output.push_str(script.kind) } else { output.push_str("[type: ${script.kind.len()} bytes]") }
+            output.push_str(": ")
+            if script.source_url.is_empty() { output.push_str("inline") } else if script.source_url.len() <= 512u64 {
+                output.push_str(script.source_url)
+            } else {
+                output.push_str("[source URL: ${script.source_url.len()} bytes]")
+            }
+            if script.async_loading { output.push_str(" async") }
+            if script.deferred { output.push_str(" defer") }
+            if script.no_module { output.push_str(" nomodule") }
+            if !script.integrity.is_empty() { output.push_str(" integrity-present") }
+            if !script.cross_origin.is_empty() {
+                if script.cross_origin.len() <= 128u64 {
+                    output.push_str(" crossorigin=${script.cross_origin}")
+                } else {
+                    output.push_str(" crossorigin=[${script.cross_origin.len()} bytes]")
+                }
+            }
+            output.push_str("\n")
+        }
     }
     if output.len() == 0u64 { return "No inline styles or embedded CSS rules" }
     output.to_str()?

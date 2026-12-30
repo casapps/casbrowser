@@ -89,7 +89,7 @@ test "TUI Developer tools show the shared DOM outline" {
         url: "https://example.org/",
         body: "Example Domain",
         dom_outline: "<html>\n  <body>\n    <p>\n      #text (12 bytes)\n",
-        css_outline: "main p\ninline <p>: display: block\n",
+        inspector_outline: "main p\ninline <p>: display: block\n",
         links: Vec.new<casbrowser.html.Link>(),
         license_body: "",
         license_title: "Open Source Licenses",
@@ -100,10 +100,10 @@ test "TUI Developer tools show the shared DOM outline" {
     }
     let app = tui.TestApp.new<Message>(72, 16)
     app.draw { mut view => draw(mut state, mut view) }
-    assert app.contains("Developer tools > DOM and CSS")
+    assert app.contains("Developer tools > DOM, CSS, and scripts")
     assert app.contains("<html>")
     assert app.contains("#text (12 bytes)")
-    assert app.contains("CSS rules and inline declarations:")
+    assert app.contains("CSS rules, resolved values, and script metadata:")
     assert app.contains("main p")
 }
 

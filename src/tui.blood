@@ -5,7 +5,7 @@ pub struct Page {
     url: str,
     body: str,
     dom_outline: str,
-    css_outline: str,
+    inspector_outline: str,
     links: Vec<casbrowser.html.Link>,
     license_body: str,
     license_title: str,
@@ -31,7 +31,7 @@ pub struct State {
     url: str,
     body: str,
     dom_outline: str = "",
-    css_outline: str = "",
+    inspector_outline: str = "",
     links: Vec<casbrowser.html.Link>,
     license_body: str,
     license_title: str,
@@ -92,7 +92,7 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
             v.text("Site domain:")
             tui.text_input(mut v, "site_domain", mut state.site_domain_input, "example.com")
         } else if state.show_devtools {
-            v.text("Developer tools > DOM and CSS", .{ bold: true })
+            v.text("Developer tools > DOM, CSS, and scripts", .{ bold: true })
             v.text("d close; s Settings")
         } else if state.show_licenses {
             v.text(state.license_title, .{ bold: true })
@@ -107,8 +107,8 @@ fn draw(mut state: State, mut view: tui.View<Message>) {
         v.scroll("page", tui.Scroll {}) { mut v =>
             if state.show_devtools {
                 v.text_untrusted(state.dom_outline)
-                v.text_untrusted("CSS rules and inline declarations:")
-                v.text_untrusted(state.css_outline)
+                v.text_untrusted("CSS rules, resolved values, and script metadata:")
+                v.text_untrusted(state.inspector_outline)
             } else if state.show_site_settings {
                 v.text_untrusted("Global JavaScript: ${casbrowser.site_policy.javascript_name(state.site_settings.global.javascript)}")
                 v.text_untrusted("First-party cookies: ${casbrowser.site_policy.action_name(state.site_settings.global.first_party_cookies)}")
@@ -211,8 +211,8 @@ fn load_url(mut state: State, target_url: str, record: bool, history_cursor: Opt
             return .Redraw
         },
     }
-    let css_outline = try {
-        casbrowser.html.css_outline(document)?
+    let inspector_outline = try {
+        casbrowser.html.developer_outline(document)?
     } catch {
         std.Malformed { .. } => {
             state.status = state.navigation_failed.clone()
@@ -231,7 +231,7 @@ fn load_url(mut state: State, target_url: str, record: bool, history_cursor: Opt
     state.title = if content.title.is_empty() { target_url.clone() } else { content.title }
     state.body = content.text
     state.dom_outline = outline
-    state.css_outline = css_outline
+    state.inspector_outline = inspector_outline
     state.links = content.links
     state.show_bookmarks = false
     state.show_devtools = false
@@ -569,7 +569,7 @@ pub fn run_page(move page: Page) -> u8 needs { http.Client, std.sys.Env, std.sys
             url: page.url.clone(),
             body: page.body.clone(),
             dom_outline: page.dom_outline,
-            css_outline: page.css_outline,
+            inspector_outline: page.inspector_outline,
             links: page.links,
             license_body: page.license_body.clone(),
             license_title: page.license_title.clone(),
