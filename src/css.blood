@@ -24,7 +24,7 @@ pub struct AncestorContext {
 }
 
 @derive(Copy)
-struct NotPseudoRange {
+struct FunctionPseudoRange {
     start: u64,
     value_start: u64,
     value_end: u64,
@@ -190,6 +190,7 @@ fn is_selector_space(byte: u8) -> bool {
 fn last_combinator(selector: str) -> Option<(u64, bool)> {
     let position = selector.len()
     let bracket_depth = 0u64
+    let paren_depth = 0u64
     let quote = 0u8
     let whitespace = 0u64
     let child = 0u64
@@ -204,6 +205,9 @@ fn last_combinator(selector: str) -> Option<(u64, bool)> {
         if byte == 93u8 { bracket_depth = bracket_depth + 1u64; continue }
         if byte == 91u8 && bracket_depth > 0u64 { bracket_depth = bracket_depth - 1u64; continue }
         if bracket_depth > 0u64 { continue }
+        if byte == 41u8 { paren_depth = paren_depth + 1u64; continue }
+        if byte == 40u8 && paren_depth > 0u64 { paren_depth = paren_depth - 1u64; continue }
+        if paren_depth > 0u64 { continue }
         if byte == 62u8 { child = position; break }
         if is_selector_space(byte) { whitespace = position; break }
     }
@@ -252,11 +256,11 @@ fn root_pseudo_position(selector: str) -> Option<u64> {
     .None
 }
 
-fn not_pseudo_range(selector: str) -> Option<NotPseudoRange> {
+fn function_pseudo_range(selector: str, pseudo: str) -> Option<FunctionPseudoRange> {
     let position = 0u64
     let bracket_depth = 0u64
     let quote = 0u8
-    while position + 5u64 <= selector.len() {
+    while position + pseudo.len() <= selector.len() {
         let byte = selector.byte(position)
         if quote != 0u8 {
             if byte == quote && (position == 0u64 || selector.byte(position - 1u64) != 92u8) { quote = 0u8 }
@@ -267,8 +271,8 @@ fn not_pseudo_range(selector: str) -> Option<NotPseudoRange> {
         if byte == 91u8 { bracket_depth = bracket_depth + 1u64 }
         else if byte == 93u8 && bracket_depth > 0u64 { bracket_depth = bracket_depth - 1u64 }
         else if bracket_depth == 0u64 && byte == 58u8 &&
-            std.text.ascii_lower_str(selector[position..position + 5u64].clone()) == ":not(" {
-            let value_start = position + 5u64
+            std.text.ascii_lower_str(selector[position..position + pseudo.len()].clone()) == pseudo {
+            let value_start = position + pseudo.len()
             let value_end = value_start
             let inner_quote = 0u8
             let inner_brackets = 0u64
@@ -286,7 +290,7 @@ fn not_pseudo_range(selector: str) -> Option<NotPseudoRange> {
                 } else if inner_brackets == 0u64 && current == 40u8 {
                     return .None
                 } else if inner_brackets == 0u64 && current == 41u8 {
-                    return .Some(NotPseudoRange { start: position, value_start, value_end, end: value_end + 1u64 })
+                    return .Some(FunctionPseudoRange { start: position, value_start, value_end, end: value_end + 1u64 })
                 }
                 value_end = value_end + 1u64
             }
@@ -295,6 +299,18 @@ fn not_pseudo_range(selector: str) -> Option<NotPseudoRange> {
         position = position + 1u64
     }
     .None
+}
+
+fn simple_selector_list_matches(list: str, context: MatchContext, is_root: bool, depth: u64) -> bool {
+    let start = 0u64
+    while start <= list.len() {
+        let end = find_delimiter(list, start, 44u8) ?? list.len()
+        let arm = list[start..end].trim()
+        if simple_not_argument(arm) && matches_compound_selector(arm, context, is_root, depth + 1u64) { return true }
+        if end == list.len() { break }
+        start = end + 1u64
+    }
+    false
 }
 
 fn simple_not_argument(selector: str) -> bool {
@@ -323,7 +339,7 @@ fn simple_not_argument(selector: str) -> bool {
 
 fn matches_compound_selector(selector: str, context: MatchContext, is_root: bool, depth: u64) -> bool {
     if depth >= 32u64 { return false }
-    match not_pseudo_range(selector) {
+    match function_pseudo_range(selector, ":not(") {
         .Some(not_range) => {
             let before = selector[0..not_range.start].trim()
             let excluded = selector[not_range.value_start..not_range.value_end].trim()
@@ -331,6 +347,28 @@ fn matches_compound_selector(selector: str, context: MatchContext, is_root: bool
             if !simple_not_argument(excluded) { return false }
             return (before.is_empty() || matches_compound_selector(before, context, is_root, depth + 1u64)) &&
                 !matches_simple_selector(excluded, context) &&
+                (after.is_empty() || matches_compound_selector(after, context, is_root, depth + 1u64))
+        },
+        .None => (),
+    }
+    match function_pseudo_range(selector, ":is(") {
+        .Some(is_range) => {
+            let before = selector[0..is_range.start].trim()
+            let alternatives = selector[is_range.value_start..is_range.value_end].trim()
+            let after = selector[is_range.end..].trim()
+            return (before.is_empty() || matches_compound_selector(before, context, is_root, depth + 1u64)) &&
+                simple_selector_list_matches(alternatives, context, is_root, depth + 1u64) &&
+                (after.is_empty() || matches_compound_selector(after, context, is_root, depth + 1u64))
+        },
+        .None => (),
+    }
+    match function_pseudo_range(selector, ":where(") {
+        .Some(where_range) => {
+            let before = selector[0..where_range.start].trim()
+            let alternatives = selector[where_range.value_start..where_range.value_end].trim()
+            let after = selector[where_range.end..].trim()
+            return (before.is_empty() || matches_compound_selector(before, context, is_root, depth + 1u64)) &&
+                simple_selector_list_matches(alternatives, context, is_root, depth + 1u64) &&
                 (after.is_empty() || matches_compound_selector(after, context, is_root, depth + 1u64))
         },
         .None => (),
@@ -440,11 +478,39 @@ fn specificity(selector: str) -> u64 {
             score = score + 10u64
             compound_start = false
         }
-        else if bracket_depth == 0u64 && byte == 58u8 && position + 5u64 <= selector.len() &&
-            std.text.ascii_lower_str(selector[position..position + 5u64].clone()) == ":not(" {
-            position = position + 5u64
-            compound_start = true
-            continue
+        else if bracket_depth == 0u64 && byte == 58u8 {
+            match function_pseudo_range(selector, ":not(") {
+                .Some(range) => {
+                    if range.start == position {
+                        score = score + selector_list_specificity(selector[range.value_start..range.value_end])
+                        position = range.end
+                        compound_start = false
+                        continue
+                    }
+                },
+                .None => (),
+            }
+            match function_pseudo_range(selector, ":is(") {
+                .Some(range) => {
+                    if range.start == position {
+                        score = score + selector_list_specificity(selector[range.value_start..range.value_end])
+                        position = range.end
+                        compound_start = false
+                        continue
+                    }
+                },
+                .None => (),
+            }
+            match function_pseudo_range(selector, ":where(") {
+                .Some(range) => {
+                    if range.start == position {
+                        position = range.end
+                        compound_start = false
+                        continue
+                    }
+                },
+                .None => (),
+            }
         }
         else if bracket_depth == 0u64 && compound_start && byte != 46u8 && byte != 35u8 && byte != 42u8 {
             score = score + 1
@@ -456,6 +522,22 @@ fn specificity(selector: str) -> u64 {
         position = position + 1
     }
     score
+}
+
+fn selector_list_specificity(list: str) -> u64 {
+    let maximum = 0u64
+    let start = 0u64
+    while start <= list.len() {
+        let end = find_delimiter(list, start, 44u8) ?? list.len()
+        let arm = list[start..end].trim()
+        if simple_not_argument(arm) {
+            let candidate = specificity(arm)
+            if candidate > maximum { maximum = candidate }
+        }
+        if end == list.len() { break }
+        start = end + 1u64
+    }
+    maximum
 }
 
 pub fn computed_property_with_ancestors(rules: [Rule], inline: str, context: MatchContext, ancestors: [AncestorContext], name: str) -> Option<str> {

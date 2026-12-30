@@ -78,16 +78,17 @@ must precede shipping codec, DRM, and VPN integrations.
   levels, with a 4,096-level regression test; broader engine and configurable
   limits remain. CSS descendant and child selectors now match through the
   Blood-owned HTML tree and affect the text/link projection; attribute selector
-  operators, explicit ASCII case flags, `:root`, and simple-selector `:not()`
-  are also applied. Remaining standards selectors and full cascade, layout, and
-  painting pipeline work remain.
+  operators, explicit ASCII case flags, `:root`, simple-selector `:not()`, and
+  simple selector lists in `:is()`/`:where()` are also applied. Remaining
+  standards selectors and full cascade, layout, and painting pipeline work
+  remain.
   Script extraction now records inline/external sources, classic/module type,
   async/defer, nomodule, integrity, and crossorigin metadata; DevTools lists
   script type and loading metadata. A bounded Blood-owned JavaScript lexer now
   reports token and invalid token counts for inline classic/module scripts in
   DevTools. It is not a parser or runtime; escaped line continuations are
-  recognized. External scripts are
-  not fetched or executed, and template strings, regular-expression literals,
+  recognized. External scripts are not fetched or executed, and template
+  strings, regular-expression literals,
   Unicode identifiers, and full ECMAScript syntax are not implemented.
 - [ ] Define GUI and TUI rendering behavior over the shared engine, including
   terminal input, scrolling, forms, canvas, graphics, and accessibility.

@@ -103,6 +103,17 @@ test "CSS not pseudo-class excludes matching simple selectors in compounds" {
     assert specificity("p:not(#hero)") == specificity("p#hero")
 }
 
+test "CSS is and where pseudo-classes match simple selector lists" {
+    let context = MatchContext { tag: "p", id: "", classes: "copy", attributes: "p class='copy'" }
+    assert matches_selector(":is(h1, p.copy)", context, [])
+    let keep_context = MatchContext { tag: "p", id: "", classes: "keep", attributes: "p class='keep'" }
+    assert matches_selector(":is(h1, .keep)", keep_context, [])
+    assert matches_selector("p:where(.copy, .muted)", context, [])
+    assert !matches_selector(":is(h1, .muted)", context, [])
+    assert specificity(":is(.copy, #hero)") == specificity("#hero")
+    assert specificity(":where(#hero)") == 0u64
+}
+
 test "CSS combinator rules participate in specificity and source order" {
     let rules = parse_stylesheet("main a { display: none } .card a { display: block } main .card > a { display: none }")
     let ancestors = Vec.new<AncestorContext>()

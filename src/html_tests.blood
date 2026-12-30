@@ -134,6 +134,11 @@ test "embedded stylesheets apply not selectors to page projection" {
     assert page_content(document)?.text == "Visible"
 }
 
+test "embedded stylesheets apply is and where selector lists" {
+    let document = parse("<style>:is(h1, .keep) { display: none } :where(main, p.keep) { display: none }</style><p>Hidden</p><p class='keep'>Hidden too</p><div>Visible</div>")
+    assert page_content(document)?.text == "Hidden\nVisible"
+}
+
 test "embedded stylesheets apply descendant and child combinators to page content" {
     let document = parse("<style>main .card > a { display:none } main > a { visibility:hidden }</style><main><section class='card'><a href='/nested'>Hidden link</a></section><a href='/direct'>Direct link</a></main><a href='/outside'>Outside link</a>")
     let content = page_content(document)?

@@ -20,9 +20,9 @@ items, and visible anchor destinations. Hidden ordered-list items do not consume
 a displayed number.
 CSS support covers inline declarations and embedded style rules with element,
 class, ID, attribute, `:root`, and simple-selector `:not()` matching. Attribute
-selectors support the `i` and `s` case flags. General CSS layout is not
-implemented. The TUI displays the
-title, text, URL, and visible link destinations in a scrollable terminal
+selectors support the `i` and `s` case flags. `:is()` and `:where()` support
+simple selector lists. General CSS layout is not implemented. The TUI displays
+the title, text, URL, and visible link destinations in a scrollable terminal
 screen. `n` selects the next link, `o` opens it, `b` and `f` move backward and
 forward through visited pages, `l` shows the license document, and `q` closes
 the TUI. Link navigation resolves relative URLs and only opens HTTP or HTTPS.
