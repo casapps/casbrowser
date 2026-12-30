@@ -159,6 +159,13 @@ test "opening list items implicitly closes the preceding list item" {
     assert text_content(document)? == "• Visible"
 }
 
+test "list items close through inline children without closing an outer item" {
+    let tree = outline(parse("<ul><li><span>Outer<ul><li>Inner<li>Inner two</ul><li>Outer two</ul>"))?
+    assert tree.contains("  <li>")
+    assert tree.contains("        <li>")
+    assert !tree.contains("          <li>")
+}
+
 test "starting a new heading closes the preceding heading" {
     let tree = outline(parse("<main><h1>First<h2>Second</main>"))?
     assert tree.contains("  <h1>")
