@@ -166,7 +166,7 @@ test "starting a new heading closes the preceding heading" {
     assert !tree.contains("    <h2>")
 }
 
-test "nested anchors and buttons close their preceding element" {
+test "nested anchors close and nested button starts are ignored" {
     let tree = outline(parse("<main><a href='/one'>One<a href='/two'>Two</a><button>First<button>Second</button></main>"))?
     assert tree.contains("  <a>")
     assert tree.contains("  <button>")
