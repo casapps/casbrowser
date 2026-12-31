@@ -72,9 +72,9 @@ pub fn load_or_reset(config_path: str, search_path: str, site_path: str) -> str 
     defaults
 }
 
-pub fn configured_output_color(config_data: str) -> Option<bool> {
+pub fn configured_terminal_color(config_data: str) -> Option<bool> {
     try {
-        .Some(std.json.Cursor.new(std.bytes.of_str(config_data)).field("output")?.field("color")?.as_bool()?)
+        .Some(std.json.Cursor.new(std.bytes.of_str(config_data)).field("terminal")?.field("color")?.as_bool()?)
     } catch {
         std.json.Bad { .. } => .None,
     }
@@ -240,11 +240,12 @@ test "appearance updates reject malformed and non-object config without replacin
     assert update_string_field("[]", "theme", "light").is_none()
 }
 
-test "output color reads only a configured JSON boolean" {
-    assert configured_output_color("{\"output\":{\"color\":true}}") == .Some(true)
-    assert configured_output_color("{\"output\":{\"color\":false}}") == .Some(false)
-    assert configured_output_color("{\"output\":{\"color\":\"yes\"}}") is .None
-    assert configured_output_color("{}") is .None
+test "terminal color reads only a configured JSON boolean" {
+    assert configured_terminal_color("{\"terminal\":{\"color\":true}}") == .Some(true)
+    assert configured_terminal_color("{\"terminal\":{\"color\":false}}") == .Some(false)
+    assert configured_terminal_color("{\"terminal\":{\"color\":\"yes\"}}") is .None
+    assert configured_terminal_color("{\"output\":{\"color\":true}}") is .None
+    assert configured_terminal_color("{}") is .None
 }
 
 test "named palette selection uses environment, config, then theme defaults" {

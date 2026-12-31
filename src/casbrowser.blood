@@ -255,7 +255,7 @@ pub fn main() -> u8 {
             runtime_mode.color_override(color_selection),
             runtime_mode.environment("NO_COLOR"),
             runtime_mode.environment("TERM"),
-            config.configured_output_color(config_data),
+            config.configured_terminal_color(config_data),
             stdout_is_tty,
         )
         let use_tui = mode is .Tui && color_enabled && stdout_is_tty

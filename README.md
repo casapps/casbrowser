@@ -158,7 +158,7 @@ option candidates. POSIX `sh`, `dash`, and `ksh` receive a safe no-op from
 `--shell init`; completion scripts are unavailable for those shells.
 
 `--color auto|on|off` resolves terminal color policy. `auto` follows stdout
-TTY detection and the `output.color` config value; non-empty `NO_COLOR` always
+TTY detection and the `terminal.color` config value; non-empty `NO_COLOR` always
 disables color, and `TERM=dumb` disables it unless `--color on` is explicit.
 Current CLI page text is plain. When color is disabled or stdout is not a
 TTY, CasBrowser uses CLI text instead of the TUI. `--debug` writes the

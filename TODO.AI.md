@@ -33,9 +33,9 @@ must precede shipping codec, DRM, and VPN integrations.
   to stderr, but rotating application/error logs and a page-request smoke test
   remain. UI mode precedence, Linux per-user path resolution, and
   position-independent `--help`/`--version` recognition are implemented. AI.md
-  currently names both `terminal.color` and `output.color` for the stored color
-  preference; resolve the spec conflict before changing the config key. Startup
-  now records AI.md's `template_version`; missing, invalid, or pre-cutoff
+  specifies `terminal.color`; the config reader, tests, and README now use that
+  key. Startup now records AI.md's `template_version`; missing, invalid, or
+  pre-cutoff
   configuration resets config, search, and site settings to defaults without
   migration, writing the version marker last so interrupted resets retry.
   Existing source contained no schema migration code to remove. Cross-browser
@@ -305,12 +305,11 @@ must precede shipping codec, DRM, and VPN integrations.
 
 ## AI.md defects to resolve without editing the source of truth
 
-- [ ] Reconcile AI.md's references to PART 5 sections named "Docker Rule",
-  "Project Layout", and "Pure-Blood Library Stack", and PART 10's "Suggested
-  CI Steps"; those section headings are absent from the current AI.md.
-- [ ] Resolve the Runtime Assets rule, which permits explicitly packaged
-  runtime files when Blood embedding is undocumented, against the checklist
-  requirement that all assets be embedded and the binary run alone offline.
+- [ ] Resolve AI.md's documented defects in
+  `~/Projects/github/claudemgr/TODO.TEMPLATES.md`: the Runtime Assets rule
+  conflicts with self-contained-binary requirements, and several PART/heading
+  references are invalid. Keep implementation aligned with the current AI.md
+  until the user copies a corrected template.
 
 ## Release readiness
 
