@@ -136,8 +136,8 @@ fn save_search_settings(mut state: State) needs { std.sys.Fs } {
     match selected {
         .Some(valid) => {
             let saved: bool = try {
-                if casbrowser.search.build_url(valid.clone(), "validation")?.is_none() { false } else {
-                    casbrowser.search.save(state.search_settings_path, valid.clone())?
+                if casbrowser.search.build_url(valid, "validation")?.is_none() { false } else {
+                    casbrowser.search.save(state.search_settings_path, valid)?
                     true
                 }
             } catch {
