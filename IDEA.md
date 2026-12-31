@@ -33,7 +33,13 @@ package_name: casbrowser
 - GUI: yes; Linux X11 and Wayland
 - TUI: yes; interactive terminal browser with the same browser capabilities and
   behavior as the GUI, presented within terminal display constraints
-- CLI: yes; automation, opening URLs, downloads, and browser management
+- CLI: yes; automation, opening URLs, downloads, and browser management. Running
+  `casbrowser` opens the browser using automatic UI detection; an optional
+  positional URL or search query opens that destination.
+- Agent control: yes; `casbrowser --ai` starts a foreground Model Context
+  Protocol (MCP) server over stdio for an external agent client. It controls a
+  CasBrowser session through structured tools and does not invoke the optional
+  provider-backed in-browser AI.
 - Session support: the same browser features and behavior are available in
   local, SSH, and mosh sessions. GUI and TUI are presentation surfaces over the
   same capabilities. Automatic mode selection follows AI.md; a GUI can also be
@@ -119,6 +125,15 @@ package_name: casbrowser
   provider endpoint. Support Anthropic APIs and OpenAI-compatible endpoints,
   including self-hosted services. Never bundle provider credentials; sending
   page content requires explicit user action and clear disclosure.
+- **External agent control**: `casbrowser --ai` starts an MCP-over-stdio
+  session that exposes the full browser tool set to an external agent client.
+  Agents can inspect and operate browser-owned tabs, windows, navigation,
+  accessible page content, screenshots, developer tools, bookmarks, downloads,
+  and browser settings. An optional positional URL or search query is the
+  initial destination; without one, the agent receives a new blank browser
+  session. The process stays in the foreground, writes protocol messages only
+  to stdout, and writes diagnostics only to stderr. It opens no network control
+  listener and requires no model provider, token, plugin, or browser extension.
 - **Built-in feature suite**: first-party equivalents of leading Chrome and
   Firefox extension capabilities, including PDF viewing, forms, annotation and
   signing; advanced downloads and media extraction; ad, tracker, and malware
@@ -138,6 +153,12 @@ package_name: casbrowser
 **User flows:**
 - Open a URL or search query → load and interact with the page → inspect
   permissions and site security → use the page in GUI or TUI mode.
+- Run `casbrowser` → open the browser using automatic UI detection. Run
+  `casbrowser URL-or-query` → open that destination. Add `--private` to either
+  invocation to use an isolated private session.
+- Launch `casbrowser --ai [--private] [URL-or-query]` from an external agent
+  client → connect over MCP stdio → inspect and operate the browser with the
+  same core capabilities and site policies as GUI and TUI sessions.
 - Open developer tools → inspect and debug page structure, styles, scripts,
   network activity, storage, performance, and accessibility.
 - Open appearance settings → select Auto, Dark, Light, or one of the 24 named
@@ -178,6 +199,22 @@ package_name: casbrowser
   the last private window closes. Browser-generated private session data is
   discarded. Files the user explicitly saves to a download destination remain
   there as user files.
+- `--private` creates a private browser session and may be combined with a URL
+  or query, UI selection, or `--ai`. It never changes the normal profile and
+  discards all private browser-generated data when its last private window or
+  agent-control session closes. Explicitly saved user files remain. Private
+  mode does not bypass site permissions, network policy, or download controls.
+- `--ai` uses MCP over stdio and exposes the full agent-control tool set without
+  a scope wildcard. MCP protocol output uses stdout exclusively; diagnostics
+  use stderr. The agent receives only the browser session owned by that process
+  and cannot access the host shell, arbitrary local files, credentials, or
+  unrelated browser profiles. Page interaction follows normal origin, site,
+  permission, download, and network-route policy. Sensitive actions that
+  normally require user approval still require approval through an available
+  user-facing confirmation path; agent mode cannot silently approve them.
+- `--ai` is an external-agent interface and is independent of optional
+  provider-backed in-browser AI. Starting agent mode requires no provider token
+  and does not enable or expose the in-browser AI feature.
 - No coupon or machine-translation feature is included. Browser-owned features
   do not depend on proprietary cloud services. Users choose external providers
   explicitly; the Cloudflare DNS default is a stated project choice.
@@ -290,3 +327,4 @@ package_name: casbrowser
 | TUI browser | Interactive terminal surface using the same browser engine and security policy as the GUI | Text-only HTML viewer or remote browser |
 | Built-in feature | Browser capability shipped and maintained as part of CasBrowser | Extension or plugin |
 | Private window | Isolated browsing session whose browser-generated data is discarded when its last window closes | Persistent private profile |
+| Agent-control session | Browser session controlled by an external client through CasBrowser's MCP stdio interface | Provider-backed in-browser AI conversation |

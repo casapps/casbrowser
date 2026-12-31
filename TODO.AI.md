@@ -40,6 +40,14 @@ must precede shipping codec, DRM, and VPN integrations.
   migration, writing the version marker last so interrupted resets retry.
   Existing source contained no migration code to remove; browser-profile import
   remains a separate capability decision.
+- [ ] Implement the command grammar and external agent-control surface in
+  IDEA.md: bare `casbrowser` opens the automatically selected UI, an optional
+  URL/query opens a destination, and `--private` creates an ephemeral session.
+  `--ai` must provide full browser control to an external client through MCP
+  over stdio, without a model token or network listener; preserve browser
+  permissions, site/network policy, private-session cleanup, and separate
+  stdout protocol from stderr diagnostics. Add localized help, shell
+  completions, command tests, and a containerized protocol/runtime smoke test.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The
