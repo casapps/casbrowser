@@ -97,7 +97,21 @@ package_name: casbrowser
   `2402:d0c0:0012:e0dd::1`).
 - **Network routing**: built-in proxy profiles and per-site routing rules;
   support for Tor and I2P; and integration with WireGuard and OpenVPN where the
-  operating system and available user permissions allow it.
+  operating system and available user permissions allow it. Each navigation
+  selects its protocol handler from the URL scheme and its route from the
+  destination host and user routing rules. `.onion` hosts automatically use
+  Tor and `.i2p` hosts automatically use I2P, regardless of whether the URL
+  uses HTTP(S), FTP(S), rsync, or Gopher.
+- **Protocol browsing**: native Blood implementations for `ftp://`, `ftps://`,
+  `rsync://` daemon access, and `gopher://`. Directory and module listings become
+  browser-owned navigable links in GUI, TUI, CLI, and external-agent sessions.
+  Selecting a file uses the built-in transfer and download controls. Gopher
+  menus and documents are rendered as safe protocol content, never executed as
+  HTML or JavaScript. All protocol traffic uses the selected browser network
+  route, including Tor, I2P, and configured proxies; no system FTP, rsync, SSH,
+  or other external program is required. The address-bar handler may suggest a
+  correction for a clearly mistyped or incompatible scheme, but never changes
+  the requested scheme without the user's action.
 - **Downloads**: resumable and concurrent downloads, queues, integrity checks,
   configurable destinations, torrent and magnet handling, and media extraction
   comparable to yt-dlp for supported sites and formats.
@@ -175,6 +189,9 @@ package_name: casbrowser
   actions → monitor, pause, resume, or cancel the transfer.
 - Configure a network profile or a site-specific rule → see the active route
   before browsing → receive a clear error if the route cannot be enforced.
+- Open an FTP/FTPS, rsync, or Gopher address → browse its directory, module, or
+  menu listing as links → view supported text or transfer a selected file with
+  the built-in browser controls.
 - Review browser compatibility → select the reported browser baseline and
   conformance suite → inspect supported, failing, and experimental features.
 
@@ -245,6 +262,25 @@ package_name: casbrowser
 - Network routes are explicit and visible. A failed Tor, I2P, VPN, or proxy
   route must not silently fall back to a direct connection when the user
   selected that route as required.
+- Protocol selection follows the explicit URL scheme; network routing is
+  selected independently. `.onion` destinations require Tor and `.i2p`
+  destinations require I2P for every supported protocol. If the matching route
+  is unavailable, navigation fails visibly and never falls back to direct
+  access. A protocol handler or route cannot silently change another.
+- `https://` remains valid for `.onion` destinations when the service provides
+  working TLS. Onion transport already provides end-to-end encryption and
+  service authentication, so HTTPS is not required. If TLS fails, CasBrowser
+  may offer an explicit retry over `http://` through Tor; it never rewrites or
+  downgrades the request automatically.
+- FTP, FTPS, rsync, and Gopher are implemented in-process in Blood; invoking
+  system utilities or delegating to external protocol clients is prohibited.
+  Remote listings and documents are untrusted input, parsed with size and time
+  limits, and represented as browser-owned content with explicit destinations.
+  File transfers use the built-in download manager; any upload, overwrite, or
+  remote deletion requires explicit user action. Cleartext protocol sessions
+  are visibly identified, and credential handling must not imply transport
+  confidentiality. FTP control and data connections must both follow the
+  selected network route; route failure never triggers a direct fallback.
 - DRM support must use authorized vendor components and comply with their
   distribution terms. No DRM circumvention or extraction of protected content.
 - Media extraction and torrent features must respect user intent, site access
@@ -328,3 +364,4 @@ package_name: casbrowser
 | Built-in feature | Browser capability shipped and maintained as part of CasBrowser | Extension or plugin |
 | Private window | Isolated browsing session whose browser-generated data is discarded when its last window closes | Persistent private profile |
 | Agent-control session | Browser session controlled by an external client through CasBrowser's MCP stdio interface | Provider-backed in-browser AI conversation |
+| Protocol listing | Browser-owned navigable view of an FTP, rsync, or Gopher listing | HTML page or shell output |

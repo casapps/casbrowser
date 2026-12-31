@@ -48,6 +48,17 @@ must precede shipping codec, DRM, and VPN integrations.
   permissions, site/network policy, private-session cleanup, and separate
   stdout protocol from stderr diagnostics. Add localized help, shell
   completions, command tests, and a containerized protocol/runtime smoke test.
+- [ ] Implement native Blood protocol browsing for FTP, FTPS, rsync daemon
+  listings, and Gopher. Turn directory/module/menu entries into safe navigable
+  browser links and route file transfers through the built-in download
+  manager. Support GUI, TUI, CLI, and agent control with the same protocol
+  behavior; enforce resource bounds, credential warnings, explicit approval
+  for writes/deletes, and the selected Tor/I2P/proxy route on every connection.
+  Automatically route `.onion` destinations through Tor and `.i2p` destinations
+  through I2P independently of protocol selection. Detect likely scheme typos
+  and offer explicit corrections without silently rewriting schemes or
+  downgrading TLS. Do not invoke system FTP, rsync, SSH, or other external
+  protocol tools.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The
