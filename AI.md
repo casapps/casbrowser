@@ -1,8 +1,8 @@
-# {PROJECT_NAME} BLOOD APPLICATION Specification - 0.0.202612310843
+# {PROJECT_NAME} BLOOD APPLICATION Specification - 0.0.202612310859
 
 ## Blood Platform Status
 
-Blood is pre-alpha and its APIs may change before 1.0. Blood has no default crypto or TLS backend. An application provides `crypto.awslc` and `tls.awslc` (AWS-LC through FFI, `allow_ffi: true`, Argon2 included), or `tls.Disabled` when it serves no TLS. The pure-Blood `*.Unaudited` packages and `std.crypto` are unaudited and are used in tests only; no release ships them, and nothing claims an audit the project does not have. Blood source uses package namespaces
+Blood is pre-alpha and its APIs may change before 1.0. When researched (2026-12) Blood had no default crypto or TLS backend. An application provides `crypto.awslc` and `tls.awslc` (AWS-LC through FFI, `allow_ffi: true`, Argon2 included), or `tls.Disabled` when it serves no TLS. The pure-Blood `*.Unaudited` packages and `std.crypto` are unaudited and are used in tests only; no release ships them, and nothing claims an audit the project does not have. Blood source uses package namespaces
 and dot paths, with no Rust-style imports, `::` paths, or semicolons. Use Blood's
 documented task services for concurrency; do not prescribe Rust `async`/`await`
 or Tokio APIs. Use only compiler, library, and package features documented by
@@ -257,7 +257,7 @@ experimental and macOS x64 is cross-compile only in the current upstream target
 matrix. Only advertise and publish targets that CI has actually built and
 smoke-tested.
 
-Blood has no default crypto or TLS backend. An application provides `crypto.awslc` and `tls.awslc` (AWS-LC through FFI, `allow_ffi: true`, Argon2 included), or `tls.Disabled` when it serves no TLS. The pure-Blood `*.Unaudited` packages and `std.crypto` are unaudited and are used in tests only; no release ships them, and nothing claims an audit the project does not have.
+Releases use `tls.awslc` and `crypto.awslc`; unaudited packages are for tests only ("Blood Package Stack").
 
 ## ⚠️ CRITICAL: Runtime Assets
 
@@ -837,7 +837,7 @@ Use `package.blood`, `workspace.blood`, and `package.lock`; use `blood pkg add`,
 first-party packages such as `http`, `http.tls`, `tls`, `sql`, `sql.sqlite`,
 `bsqlite`, `pg`, `redis`, `jwt`, `ui`, `tui`, and `terminal`.
 
-Blood has no default crypto or TLS backend. An application provides `crypto.awslc` and `tls.awslc` (AWS-LC through FFI, `allow_ffi: true`, Argon2 included), or `tls.Disabled` when it serves no TLS. The pure-Blood `*.Unaudited` packages and `std.crypto` are unaudited and are used in tests only; no release ships them, and nothing claims an audit the project does not have. Blood's
+Releases use `tls.awslc` and `crypto.awslc`; unaudited packages are for tests only ("Blood Package Stack"). Blood's
 package lock is not a license or vulnerability scanner. Review actual package
 licenses and sources manually, and do not name Rust crates or Cargo tooling.
 
@@ -1450,7 +1450,7 @@ vulnerability or license scanner. Do not add Cargo Audit, Cargo Deny, Tarpaulin,
 commands. Add a separately verified external scanner only when the project
 explicitly documents and provides it in its CI environment.
 
-Blood has no default crypto or TLS backend. An application provides `crypto.awslc` and `tls.awslc` (AWS-LC through FFI, `allow_ffi: true`, Argon2 included), or `tls.Disabled` when it serves no TLS. The pure-Blood `*.Unaudited` packages and `std.crypto` are unaudited and are used in tests only; no release ships them, and nothing claims an audit the project does not have.
+Releases use `tls.awslc` and `crypto.awslc`; unaudited packages are for tests only ("Blood Package Stack").
 
 ## Releases
 
