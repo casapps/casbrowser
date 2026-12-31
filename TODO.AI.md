@@ -34,7 +34,12 @@ must precede shipping codec, DRM, and VPN integrations.
   remain. UI mode precedence, Linux per-user path resolution, and
   position-independent `--help`/`--version` recognition are implemented. AI.md
   currently names both `terminal.color` and `output.color` for the stored color
-  preference; resolve the spec conflict before changing the config key.
+  preference; resolve the spec conflict before changing the config key. Startup
+  now records AI.md's `template_version`; missing, invalid, or pre-cutoff
+  configuration resets config, search, and site settings to defaults without
+  migration, writing the version marker last so interrupted resets retry.
+  Existing source contained no migration code to remove; browser-profile import
+  remains a separate capability decision.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The

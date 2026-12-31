@@ -238,11 +238,11 @@ pub fn main() -> u8 {
             return 2
         }
         let Some(app_paths) = paths.current() else { return 1 }
-        let config_data = if std.sys.Fs.exists(app_paths.config_file)? {
-            std.sys.Fs.read_text(app_paths.config_file)?
-        } else {
-            ""
-        }
+        let config_data = config.load_or_reset(
+            app_paths.config_file,
+            "${app_paths.config_dir}/search.json",
+            "${app_paths.config_dir}/sites.csv",
+        )?
         let explicit_mode = if force_tui { "tui" } else { ui_selection.clone() }
         let mode = runtime_mode.resolve_mode(
             explicit_mode,

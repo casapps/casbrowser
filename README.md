@@ -197,6 +197,11 @@ Set the `palette` key in `config.json` or use `CASBROWSER_PALETTE`; palettes
 change browser chrome only and do not alter page colors. GUI palette controls
 are not implemented yet.
 Locale selection follows `LC_ALL` and `LANG`; the default locale is English.
+CasBrowser does not migrate configuration schemas. A missing or invalid
+`template_version`, or one older than reset cutoff `202612301451`, causes
+startup to recreate `config.json`, `search.json`, and `sites.csv` with
+defaults and print one warning naming the recorded and current versions.
+Users must reconfigure their settings after this reset.
 The browser settings surface is named **Settings**. GUI Settings > Site
 supports global JavaScript and cookie controls plus add, edit, and delete
 site-domain rules. The TUI supports global controls, current-site overrides,

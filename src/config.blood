@@ -1,5 +1,8 @@
 namespace casbrowser.config
 
+priv const TEMPLATE_VERSION: str = "202612310625"
+priv const RESET_CUTOFF: str = "202612301451"
+
 @derive(Copy, std.Eq)
 pub enum ThemeMode {
     Dark,
@@ -13,6 +16,60 @@ pub fn parse_theme(raw: str) -> Option<ThemeMode> {
     if value == "light" { return .Some(.Light) }
     if value == "auto" { return .Some(.Auto) }
     .None
+}
+
+priv fn valid_template_version(value: str) -> bool {
+    if value.len() != 12u64 { return false }
+    for index in 0u64..value.len() {
+        let byte = value.byte(index)
+        if byte < 48u8 || byte > 57u8 { return false }
+    }
+    true
+}
+
+pub fn template_version(config_data: str) -> Option<str> {
+    try {
+        let value = std.json.Cursor.new(std.bytes.of_str(config_data)).field("template_version")?.as_str()?.clone()
+        if valid_template_version(value) { .Some(value) } else { .None }
+    } catch {
+        std.json.Bad { .. } => .None,
+    }
+}
+
+pub fn should_reset(config_data: str) -> bool {
+    match template_version(config_data) {
+        .Some(value) => value < RESET_CUTOFF,
+        .None => true,
+    }
+}
+
+pub fn default_config_data() -> str {
+    "{\"template_version\":\"${TEMPLATE_VERSION}\",\"theme\":\"dark\",\"palette\":\"onyx\"}\n"
+}
+
+pub fn load_or_reset(config_path: str, search_path: str, site_path: str) -> str needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let existed = std.sys.Fs.exists(config_path)?
+    let current = if existed { std.sys.Fs.read_text(config_path)? } else { "" }
+    if existed && !should_reset(current) { return current }
+
+    let search_defaults = casbrowser.search.preset("scourli") ?? casbrowser.search.Settings {
+        provider: "scourli",
+        template: "https://scour.li/search?q={query}&category=general",
+    }
+    casbrowser.search.save(search_path, search_defaults)?
+    casbrowser.site_policy.save(site_path, casbrowser.site_policy.SiteSettings {
+        global: casbrowser.site_policy.defaults(),
+        rules: Vec.new<casbrowser.site_policy.Rule>(),
+    })?
+
+    let defaults = default_config_data()
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_str(defaults)
+    std.sys.Fs.write_atomic(config_path, std.bytes.Bytes.into_vec(move bytes))?
+
+    let previous = template_version(current).unwrap_or("missing")
+    std.sys.Stdio.eprintln("WARN config reset: template_version ${previous} is not accepted; current template_version is ${TEMPLATE_VERSION}; browser settings were recreated with defaults")
+    defaults
 }
 
 pub fn configured_output_color(config_data: str) -> Option<bool> {
@@ -158,6 +215,15 @@ test "theme layers user environment over config and dark defaults" {
     assert resolve_theme("{\"theme\":\"light\"}", "") == ThemeMode.Light
     assert resolve_theme("{\"theme\":\"light\"}", " dark ") == ThemeMode.Dark
     assert resolve_theme("{\"theme\":\"auto\"}", "") == ThemeMode.Auto
+}
+
+test "template reset cutoff rejects missing, invalid, and older versions only" {
+    assert should_reset("{}")
+    assert should_reset("{\"template_version\":\"invalid\"}")
+    assert should_reset("{\"template_version\":\"202612301450\"}")
+    assert !should_reset("{\"template_version\":\"202612301451\"}")
+    assert !should_reset("{\"template_version\":\"202612310625\"}")
+    assert template_version(default_config_data()) == .Some("202612310625")
 }
 
 test "appearance updates preserve existing JSON settings and insert missing fields" {
