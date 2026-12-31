@@ -65,6 +65,12 @@ must precede shipping codec, DRM, and VPN integrations.
   and documented rsync diagnostics without inventing cross-protocol codes.
   Keep HTTP response bodies available, render only local error chrome, redact
   secrets, and test representative server and transport failure cases.
+- [ ] Add safe formatted content views for JSON, YAML, TOML, Markdown, XML,
+  CSV, and plain text. Support JSON source/tree views, syntax-highlighted YAML
+  and TOML, safe Markdown rendering, MIME-aware selection, malformed-input
+  fallback, and binary downloads. Preserve RFC 9457 problem details while
+  treating the actual HTTP status as authoritative; add parser, accessibility,
+  untrusted-content, and cross-surface tests.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The

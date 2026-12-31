@@ -122,6 +122,17 @@ package_name: casbrowser
   Gopher error items follow [RFC 1436](https://www.rfc-editor.org/rfc/rfc1436.html).
   Rsync views use documented native protocol diagnostics, never a fabricated
   HTTP-style status registry.
+- **Structured content views**: show JSON, YAML, TOML, Markdown, XML, CSV, and
+  plain text in readable built-in views across the browser surfaces. JSON
+  supports formatted source and a collapsible data view; YAML and TOML support
+  formatted source with syntax highlighting; Markdown renders with unsafe raw
+  HTML disabled. Use registered media types when available, including
+  `application/json` (RFC 8259), `application/yaml` and `+yaml` (RFC 9512), and
+  RFC 9457 `application/problem+json`. For problem details, the actual HTTP
+  status remains authoritative; the JSON `status` field is advisory. Malformed
+  structured content remains available as escaped source with a parse error;
+  unrecognized binary content uses the download flow. No format viewer executes
+  received content as script or loads remote presentation assets.
 - **Downloads**: resumable and concurrent downloads, queues, integrity checks,
   configurable destinations, torrent and magnet handling, and media extraction
   comparable to yt-dlp for supported sites and formats.
@@ -204,6 +215,9 @@ package_name: casbrowser
   the built-in browser controls.
 - Encounter a failed request → view the protocol, actual code or diagnostic,
   and a plain-language explanation → retry, go back, or inspect safe details.
+- Open a JSON, YAML, TOML, Markdown, XML, CSV, or text response → use its
+  built-in readable view → inspect source or structured data without running
+  the response as code.
 - Review browser compatibility → select the reported browser baseline and
   conformance suite → inspect supported, failing, and experimental features.
 
@@ -304,6 +318,14 @@ package_name: casbrowser
   sanitized server diagnostic. DNS, routing, and local transport failures use
   localized CasBrowser error categories without pretending the remote server
   returned a protocol code. Error details redact credentials and secrets.
+- Structured content views prefer a valid response media type and allow the
+  user to select another supported view. JSON, YAML, TOML, Markdown, XML, CSV,
+  and plain text are treated as untrusted data. JSON problem details follow
+  RFC 9457, with the actual HTTP status taking precedence over the advisory
+  body field. Markdown raw HTML is disabled or escaped, and links use ordinary
+  browser navigation and permission policy. Parse failures never discard the
+  original bytes or turn content into executable markup; binary data goes to
+  the download manager.
 - DRM support must use authorized vendor components and comply with their
   distribution terms. No DRM circumvention or extraction of protected content.
 - Media extraction and torrent features must respect user intent, site access
@@ -388,3 +410,4 @@ package_name: casbrowser
 | Private window | Isolated browsing session whose browser-generated data is discarded when its last window closes | Persistent private profile |
 | Agent-control session | Browser session controlled by an external client through CasBrowser's MCP stdio interface | Provider-backed in-browser AI conversation |
 | Protocol listing | Browser-owned navigable view of an FTP, rsync, or Gopher listing | HTML page or shell output |
+| Structured content view | Safe browser-owned presentation of a supported data or document format | Executed response content |
