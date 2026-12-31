@@ -59,6 +59,12 @@ must precede shipping codec, DRM, and VPN integrations.
   and offer explicit corrections without silently rewriting schemes or
   downgrading TLS. Do not invoke system FTP, rsync, SSH, or other external
   protocol tools.
+- [ ] Add built-in accessible error views across GUI, TUI, CLI, and agent
+  control. Preserve HTTP status codes per RFC 9110, FTP replies per RFC 959,
+  FTPS/TLS failures as distinct causes, Gopher type-3 error items per RFC 1436,
+  and documented rsync diagnostics without inventing cross-protocol codes.
+  Keep HTTP response bodies available, render only local error chrome, redact
+  secrets, and test representative server and transport failure cases.
 - [ ] Run and resolve the GitHub CI and release workflows on native x64 and
   arm64 runners; verify the published artifact checksums and release flow.
 - [ ] Complete automated Renovate updates for Blood package-lock entries. The
