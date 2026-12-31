@@ -50,6 +50,42 @@ package_name: casbrowser
   accessibility, media, and browser APIs targeted at current Chrome and Firefox
   feature parity. Standards support is measured against versioned conformance
   suites and real-site compatibility, not asserted as an unqualified 100% claim.
+- **Everyday browsing**: manage multiple tabs and windows, including opening,
+  closing, duplicating, pinning, reordering, and moving tabs between windows.
+  Provide tab groups with names and colors, a searchable open-tab list, and
+  controls to mute, reload, and close tabs. Keep a local history with search,
+  per-entry and per-site deletion, date-range clearing, and clear-all controls.
+  Restore the previous session on request and let users choose whether startup
+  opens a blank page, the home page, or the prior session. The address bar
+  combines URL entry with search and offers suggestions from history, bookmarks,
+  and open tabs; users can disable each suggestion source. Provide find-in-page
+  with next/previous match, match count, case and whole-word options; per-site
+  zoom with reset; and print preview with page range, orientation, margins,
+  scale, headers/footers, and background graphics controls. Save-to-PDF is
+  available from print preview.
+- **Accessible interaction**: expose browser controls and page content through
+  platform accessibility APIs, including names, roles, values, states, focus,
+  and supported actions. Support keyboard-only operation and predictable focus
+  order throughout GUI, TUI, dialogs, menus, and DevTools. Expose page headings,
+  landmarks, links, form labels, validation errors, and live-region updates to
+  assistive technology. The TUI provides a linear, screen-reader-friendly
+  navigation mode with announced focus and status changes. Users can adjust
+  text scale, contrast, motion, and announcement verbosity; content remains
+  usable without color or pointer input. If a platform lacks a native
+  accessibility adapter, retain equivalent CLI commands for browser controls
+  and report the platform limitation clearly.
+- **Progressive web apps and offline use**: recognize valid web app manifests
+  and offer an explicit install action that opens the site in an app-style
+  window with a user-visible origin and security indicator. Let users manage,
+  launch, and uninstall installed web apps from Settings and the application
+  launcher. Implement service workers, Cache Storage, and offline navigation
+  according to the supported standards baseline and origin-isolation rules.
+  Site storage remains governed by site settings and private-session lifetime.
+  Ask before granting notifications, background sync, or other background
+  capabilities; show and allow revocation of each grant in Settings > Site.
+  Offline state is clearly indicated, and failed offline navigation offers
+  retry or return to the site's available offline page when one exists. On
+  uninstall, let users choose whether to remove that app's site data as well.
 - **Legacy web compatibility**: provide best-effort support for common
   late-1990s and 2000s content alongside current standards; legacy compatibility
   is not guaranteed. Track HTML 4.01, XHTML 1.0, CSS 2.1, ECMAScript 3/5-era
@@ -167,23 +203,62 @@ package_name: casbrowser
   structured content remains available as escaped source with a parse error;
   unrecognized binary content uses the download flow. No format viewer executes
   received content as script or loads remote presentation assets.
+- **PDF and document tools**: open PDF files in a built-in viewer in GUI and
+  TUI. Support page navigation, thumbnails, document outline, text selection
+  and copy, find, zoom, rotate, fit-to-page/width, links, and accessible text
+  where the document provides it. Fill and save AcroForm fields, preserve
+  embedded form values, and print selected pages. Provide local annotations
+  (highlight, underline, strike-through, free text, and ink) with edit, delete,
+  and flatten-on-export controls. Allow a visible drawn or typed signature and
+  cryptographic signing with a user-selected certificate when the platform
+  provides a supported key; explain the distinction and never export or expose
+  a non-exportable private key. Verify embedded signatures and show signer,
+  integrity, and trust status separately. Keep annotations and form edits local
+  until the user saves or exports a copy; never upload a document to a service.
+  PDF JavaScript, launch actions, and embedded files never run or open
+  automatically. External links use normal browser navigation and route policy.
+  Malformed or unsupported PDFs open in a safe error view or download flow.
 - **Downloads**: resumable and concurrent downloads, queues, integrity checks,
   configurable destinations, torrent and magnet handling, and in-process media
   extraction for supported sites and formats without invoking yt-dlp.
 - **Media**: one built-in audio/video player for web streams and user-selected
   local media, with common playback controls, queues, subtitles, and audio/video
-  track selection. Support MP3 and M3U/M3U8 playlists, including HLS where
-  supported, plus a versioned matrix of supported containers, codecs, and
-  streaming formats. Provide common mpv-style playback capabilities without
-  invoking or requiring the external mpv executable. Hardware acceleration and
-  encrypted-media/DRM are available only where platform support and required
-  vendor licenses permit distribution and use.
+  track selection. The initial compatibility target includes MP3, AAC, FLAC,
+  Opus, Vorbis, and PCM audio; MP4/M4V, WebM, and Matroska containers; and
+  H.264, VP8, VP9, AV1, and Theora video where the required decoder is legally
+  distributable on the target platform. Support WebVTT subtitles and external
+  SRT subtitles; ASS/SSA is an optional target and must be listed as supported
+  only after rendering and security tests pass. Support M3U/M3U8 playlists and
+  HLS, including live and on-demand streams, with MPEG-DASH as a separately
+  tested target. Show unavailable codecs or tracks clearly and never silently
+  substitute an external player. Playback controls include seek, speed, loop,
+  audio delay, subtitle delay, track selection, playlist ordering, and resume
+  position for normal sessions. Private-session playback state is discarded
+  when the session ends. Provide common mpv-style playback capabilities without
+  invoking or requiring the external mpv executable. Publish a per-platform
+  container/codec/feature matrix; hardware acceleration and encrypted-media/DRM
+  are available only where platform support and required vendor licenses permit
+  distribution and use.
 - **Built-in utilities**: password and passkey management, reader and dark
   display modes, full-page and region screenshot capture, native bookmarks, and
   download integration. Credential management is fully compatible with the
   Bitwarden API and interoperates with KeePass apps and user-owned vaults, so
   users can use their existing stores. Bookmark sync can be configured for
   self-hosted services such as Linkwarden.
+- **Bookmarks and profile portability**: organize bookmarks into folders and
+  support add, edit, move, search, duplicate detection, and delete. Import and
+  export bookmarks using Netscape Bookmark HTML and a documented CasBrowser
+  JSON format, with preview, duplicate handling, and explicit confirmation
+  before applying an import. Back up and restore a CasBrowser profile using a
+  versioned archive encrypted with a user-chosen passphrase. Include browser
+  settings, bookmarks, history, and site rules; include saved passwords only
+  through a separate explicitly selected encrypted export, and never claim
+  non-exportable passkeys can be backed up. Exclude cache, active sessions,
+  cookies, downloaded files, and private-session data by default. Validate an
+  archive before restore, show its contents and version, and restore atomically
+  without overwriting the current profile until validation succeeds. Do not
+  import or migrate Chrome or Firefox profiles; users configure CasBrowser
+  themselves. Linkwarden synchronization remains separate from backup/restore.
 - **Developer tools**: built-in page inspector for DOM and CSS, JavaScript
   console and debugger, network inspection, storage and cookie inspection,
   responsive viewport controls, and performance and accessibility diagnostics.
@@ -194,6 +269,18 @@ package_name: casbrowser
   environments, and on-premises Windows Active Directory/domain controllers.
   Use standard browser authentication protocols and integrated authentication
   where the provider and platform support them.
+- **Enterprise management**: support managed deployment and centralized browser
+  policy through operating-system management channels where available and a
+  documented, administrator-controlled local policy file elsewhere. Policies
+  can set or lock permitted UI surfaces, startup/session behavior, search and
+  DNS providers, proxy/VPN routes, trusted certificates, privacy and site
+  permissions, downloads, updates, legacy compatibility allowlists, and
+  optional AI availability. Apply policy consistently to GUI, TUI, CLI, and
+  external-agent sessions. Show users which settings are managed, their
+  effective values, and the policy source; do not present locked values as
+  user-editable. Accept only authenticated policy updates, retain the last
+  valid policy if an update is invalid, and never let policy disable core
+  process isolation or sandbox boundaries.
 - **Optional AI**: AI features stay disabled and out of the normal browser
   interface until configured by the user. Users supply their own API token and
   provider endpoint. Support Anthropic APIs and OpenAI-compatible endpoints,
@@ -227,6 +314,17 @@ package_name: casbrowser
 **User flows:**
 - Open a URL or search query → load and interact with the page → inspect
   permissions and site security → use the page in GUI or TUI mode.
+- Open tabs and windows → group, search, pin, move, or restore them → search
+  browsing history or clear selected entries → find text, change site zoom, or
+  print a selected page range.
+- Open an accessible page → navigate by keyboard, headings, landmarks, links,
+  and form controls → hear focus, validation, and live updates through the
+  platform screen reader or the TUI's linear accessible mode.
+- Visit an installable web app → review its origin and requested capabilities
+  → install it as an app-style window → manage offline data and granted
+  background permissions in Settings.
+- Open a PDF → navigate pages and outline, search or select text, fill forms,
+  annotate, sign when supported, and print or export a saved copy.
 - Open a late-1990s or 2000s site → use tracked legacy HTML/CSS/JavaScript and
   quirks compatibility → activate an embedded Flash item by user action → run
   it within the isolated compatibility runtime.
@@ -250,6 +348,12 @@ package_name: casbrowser
   palettes → adjust text scale and accessibility preferences.
 - Save and organize bookmarks locally → optionally configure sync with a
   compatible self-hosted service such as Linkwarden.
+- Import or export bookmarks with a preview → resolve duplicates → save the
+  resulting collection in the local profile. Create an encrypted profile backup
+  → inspect included data → restore only after archive validation succeeds.
+- Play media → inspect the platform's supported format matrix → choose tracks,
+  subtitles, playback speed, and playlist order → see a clear explanation when
+  a codec or protected stream is unavailable.
 - First run → use Scourli for address-bar searches → optionally change the
   provider in Settings to DuckDuckGo, a SearXNG instance, another self-hosted
   endpoint, Google Search, or a custom provider.
@@ -260,6 +364,9 @@ package_name: casbrowser
   actions → monitor, pause, resume, or cancel the transfer.
 - Configure a network profile or a site-specific rule → see the active route
   before browsing → receive a clear error if the route cannot be enforced.
+- On a managed device → inspect which browser settings are organization
+  controlled and why → use the effective policy consistently in GUI, TUI, CLI,
+  and agent sessions.
 - Open an FTP/FTPS, rsync, or Gopher address → browse its directory, module, or
   menu listing as links → view supported text or transfer a selected file with
   the built-in browser controls.
@@ -349,6 +456,21 @@ package_name: casbrowser
 - Bookmark storage works locally without setup. Remote bookmark synchronization
   is optional and user-configured, with self-hosted services such as Linkwarden
   as an intended integration target.
+- Profile backups are encrypted before writing, never include private-session
+  state, and are restored only after complete archive validation. Restore
+  accepts compatible CasBrowser archive versions without performing schema
+  migrations; incompatible versions are rejected with a clear explanation.
+  Bookmark import treats every entry as untrusted data and never executes
+  scripts or unsafe URL schemes. Profile and bookmark import never read another
+  browser's profile implicitly.
+- Installed web apps remain subject to the same origin, site permission,
+  sandbox, update, and network-route policies as ordinary tabs. Private-session
+  installs and offline data disappear with the private session; private
+  sessions are never restored at startup.
+- Managed enterprise policy takes precedence only for settings that it
+  explicitly controls. Users can change all unmanaged settings. A policy may
+  narrow permissions or disable optional capabilities but cannot grant page
+  content direct host access or disable browser isolation.
 - Theme accessibility is checked against WCAG 2.2 AA: at least 4.5:1 contrast
   for normal text, 3:1 for large text, and 3:1 for meaningful controls and
   indicators. No state is conveyed by color alone; text scaling, visible focus,

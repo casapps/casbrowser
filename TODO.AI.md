@@ -81,11 +81,11 @@ must precede shipping codec, DRM, and VPN integrations.
   and only the targets that the pinned Blood compiler can build and test. The
   Blood 0.0.25 `ui` backend also needs Vulkan, `wgpu-native` v29, and Linux
   development headers that are absent from the current build/runtime images.
-- [ ] Define the everyday browser capability inventory behind the Chrome and
-  Firefox parity target, including tabs and windows, session restore, history,
-  address-bar behavior, find and zoom, printing, profile management, and
-  import/export. Record whether browser-profile migration from Chrome/Firefox
-  is supported and which user data it can safely carry.
+- [ ] Implement the everyday browsing behavior defined in IDEA.md: tabs and
+  windows, tab groups, history, session restore, address-bar suggestions,
+  find-in-page, site zoom, and print preview. Chrome/Firefox profile migration
+  is intentionally unsupported; implement CasBrowser bookmark exchange and
+  profile backup/restore under the separate portability task below.
 - [ ] Map the compatibility target to explicit modern platform capabilities,
   including service workers and offline apps, WebAssembly, workers, Canvas,
   WebGL/WebGPU, WebRTC, notifications, geolocation, clipboard, and media APIs;
@@ -191,6 +191,24 @@ must precede shipping codec, DRM, and VPN integrations.
   and browser capabilities as the GUI in local, SSH, and mosh sessions.
 - [ ] Implement CLI automation for opening, downloading, and managing browser
   profiles and sessions.
+- [ ] Implement the accessible interaction requirements in IDEA.md across
+  GUI, TUI, dialogs, menus, and DevTools, including platform accessibility APIs,
+  keyboard-only workflows, page semantics, screen-reader announcements, and
+  text-scale/contrast/motion preferences.
+- [ ] Implement PWA installation and management, service workers, Cache Storage,
+  offline navigation, app permissions, and uninstall-time site-data choices
+  under the same origin, site-policy, and private-session boundaries.
+- [ ] Implement the built-in PDF viewer and document tools in IDEA.md, including
+  forms, local annotations, print/export, visible signatures, certificate-based
+  signatures where supported, and signature verification without exposing
+  private keys.
+- [ ] Implement bookmark import/export and encrypted CasBrowser profile
+  backup/restore in IDEA.md. Validate archives before atomic restore, exclude
+  private and active-session data, and keep Chrome/Firefox profile migration
+  unsupported.
+- [ ] Implement the enterprise policy and managed-deployment behavior in
+  IDEA.md. Authenticate policy updates, explain locked settings to users, retain
+  the last valid policy after an invalid update, and preserve core sandboxing.
 - [ ] Implement compatibility-first privacy and blocking defaults, core browser
   security protections, per-site controls, adjustable protection strength, and
   safe filter-list management without extension loading. The intended defaults
