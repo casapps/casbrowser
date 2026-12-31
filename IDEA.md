@@ -50,6 +50,40 @@ package_name: casbrowser
   accessibility, media, and browser APIs targeted at current Chrome and Firefox
   feature parity. Standards support is measured against versioned conformance
   suites and real-site compatibility, not asserted as an unqualified 100% claim.
+- **Legacy web compatibility**: provide best-effort support for common
+  late-1990s and 2000s content alongside current standards; legacy compatibility
+  is not guaranteed. Track HTML 4.01, XHTML 1.0, CSS 2.1, ECMAScript 3/5-era
+  behavior, legacy DOM and forms, and quirks mode against named tests and
+  representative archived sites. Include a selectable, per-site IE6
+  compatibility profile for enterprise systems; emulate selected IE6 behavior
+  in CasBrowser's own engine and provide best-effort ActiveX/COM compatibility
+  through the isolated host described below. Do not load IE/Trident or expose
+  native controls directly inside the browser process.
+- **ActiveX/COM compatibility**: support legacy controls through a separate,
+  per-site compatibility host with OS-level process isolation and a
+  deny-by-default capability broker. Controls never run in the browser process
+  and cannot directly access the host filesystem, registry, credentials,
+  processes, devices, or network. Required legacy APIs are virtualized or
+  mediated through explicit browser permissions and user or enterprise policy.
+  Treat control packages as untrusted code; show publisher identity, require
+  per-site user approval or an explicit enterprise allowlist, and keep controls
+  isolated from the normal browser profile. Compatibility remains best-effort
+  and is not guaranteed for every control or platform.
+- **Java applet compatibility**: include a built-in Java applet runtime behind
+  a separate, resource-limited sandbox and browser capability broker. Never use
+  the system JVM or expose applet file, process, environment, device, or network
+  access directly. Applets are click-to-run by default, can be allowed per site
+  or by explicit enterprise policy, and receive only brokered APIs. Legacy
+  Java compatibility is best-effort and does not promise every applet works.
+- **Flash compatibility**: bundle an open-source Ruffle-based Flash/SWF runtime
+  as a built-in compatibility subsystem, never as an extension, separate
+  executable, or remotely loaded script. Run it in a resource-limited sandbox
+  with no direct OS access and route its network and storage through
+  browser-controlled, origin-bound APIs. Flash content is click-to-run by
+  default and can be allowed per site in Settings. Flash compatibility is
+  best-effort and not guaranteed. Publish a tested support matrix; Ruffle's
+  ActionScript and API coverage varies, so do not claim that every Flash movie
+  works. Review and ship its required license notices.
 - **Experimental web features**: current experimental CSS and web-platform
   features are discoverable, clearly marked, and controllable by the user.
 - **Themes**: retain Auto, Dark, and Light modes, and add 12 named dark themes
@@ -134,11 +168,16 @@ package_name: casbrowser
   unrecognized binary content uses the download flow. No format viewer executes
   received content as script or loads remote presentation assets.
 - **Downloads**: resumable and concurrent downloads, queues, integrity checks,
-  configurable destinations, torrent and magnet handling, and media extraction
-  comparable to yt-dlp for supported sites and formats.
-- **Media**: browser media APIs and codecs needed for common web content,
-  hardware acceleration where available, and encrypted-media/DRM support where
-  the platform and the required vendor licenses permit distribution and use.
+  configurable destinations, torrent and magnet handling, and in-process media
+  extraction for supported sites and formats without invoking yt-dlp.
+- **Media**: one built-in audio/video player for web streams and user-selected
+  local media, with common playback controls, queues, subtitles, and audio/video
+  track selection. Support MP3 and M3U/M3U8 playlists, including HLS where
+  supported, plus a versioned matrix of supported containers, codecs, and
+  streaming formats. Provide common mpv-style playback capabilities without
+  invoking or requiring the external mpv executable. Hardware acceleration and
+  encrypted-media/DRM are available only where platform support and required
+  vendor licenses permit distribution and use.
 - **Built-in utilities**: password and passkey management, reader and dark
   display modes, full-page and region screenshot capture, native bookmarks, and
   download integration. Credential management is fully compatible with the
@@ -188,6 +227,17 @@ package_name: casbrowser
 **User flows:**
 - Open a URL or search query → load and interact with the page → inspect
   permissions and site security → use the page in GUI or TUI mode.
+- Open a late-1990s or 2000s site → use tracked legacy HTML/CSS/JavaScript and
+  quirks compatibility → activate an embedded Flash item by user action → run
+  it within the isolated compatibility runtime.
+- Open an enterprise site that requires IE6 behavior → select the per-site IE6
+  compatibility profile → review best-effort coverage → explicitly approve a
+  required ActiveX/COM control → run it in the isolated compatibility host.
+- Open a legacy Java applet → review the publisher and requested capabilities
+  → activate it by user action → run it in the isolated applet runtime.
+- Open an MP3, M3U/M3U8 playlist, web media stream, or user-selected media file
+  → play it in CasBrowser's built-in media player → manage tracks, subtitles,
+  seeking, and the playback queue from the same browser session.
 - Run `casbrowser` → open the browser using automatic UI detection. Run
   `casbrowser URL-or-query` → open that destination. Add `--private` to either
   invocation to use an isolated private session.
@@ -229,14 +279,40 @@ package_name: casbrowser
 - The browser engine and its standards behavior are CasBrowser-owned Blood
   implementation. No third-party browser engine may render pages or execute
   their JavaScript on CasBrowser's behalf.
+- Page JavaScript, workers, WebAssembly, and legacy-content runtimes execute
+  without direct host filesystem, process, environment, or socket access.
+  Their only host interaction is through explicitly implemented browser APIs
+  that enforce origin boundaries, user permissions, route selection, and
+  resource limits. File and device access requires the applicable browser
+  permission and user action. A script or compatibility runtime cannot spawn
+  processes or escape its browser sandbox.
+- Legacy compatibility profiles, including the IE6 profile, never relax the
+  script sandbox, site isolation, origin checks, TLS verification, or user
+  permission requirements. IE6 browser behavior is emulated by CasBrowser;
+  ActiveX/COM controls run only in the separately isolated compatibility host
+  with brokered, per-site capabilities.
+- ActiveX/COM compatibility runs only in a separate OS-sandboxed host, never in
+  the browser process. Each site/control receives a scoped capability set;
+  filesystem and registry access are virtualized per site, and network access
+  goes through CasBrowser's origin and route policy. User approvals cannot
+  grant unrestricted host access. Enterprise allowlists are explicit, visible,
+  and subject to the same process isolation and resource limits.
+- Java applets run only in the bundled, isolated applet runtime, never through
+  a system JVM or browser-process plugin. Applet file, registry, process,
+  device, and network requests pass through the same scoped capability broker,
+  user permission, and route policies. A site or enterprise allowlist cannot
+  grant direct host access.
 - GUI and TUI use the same browser engine, security policy, and browser
   capabilities. Local, SSH, and mosh sessions expose the same product features;
   only presentation adapts to the available display and input surface. The TUI
   must not silently replace browser behavior with a text-only parser or remote
   rendering service. Automatic UI selection still follows AI.md, and an
   explicitly requested GUI requires a usable display transport.
-- No extension or plugin loading. User-facing privacy, routing, password,
-  download, and media features are built into the product.
+- No general browser extension or unmediated plugin loading. User-facing
+  privacy, routing, password, download, and media features are built into the
+  product. Ruffle, the Java applet runtime, and the ActiveX/COM compatibility
+  host are bundled browser subsystems with narrow security contracts; they do
+  not expose a general extension-loading interface.
 - Private windows retain no browsing history, cookies, cache, site storage,
   permissions, autofill updates, saved credentials, or download records after
   the last private window closes. Browser-generated private session data is

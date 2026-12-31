@@ -147,10 +147,36 @@ must precede shipping codec, DRM, and VPN integrations.
 
 - [ ] Implement standards-based URL, HTML, CSS, JavaScript, DOM, networking,
   storage, security-origin, and browser API behavior in Blood.
+- [ ] Define and test the script sandbox boundary: page JavaScript, workers,
+  WebAssembly, and compatibility runtimes have no direct host filesystem,
+  process, environment, or socket access. Route all host interaction through
+  origin-checked, permission-gated browser APIs with resource limits. Add
+  adversarial escape tests for local files, process creation, environment
+  reads, network bypass, cross-origin data, and private-session persistence.
+- [ ] Implement best-effort, explicitly non-guaranteed legacy web compatibility
+  for named HTML 4.01, XHTML 1.0, CSS 2.1, ECMAScript 3/5-era, legacy DOM/forms,
+  and quirks-mode test profiles. Add a selectable per-site IE6 compatibility
+  profile that emulates selected IE behavior without IE/Trident or direct host
+  integration. Add best-effort ActiveX/COM compatibility through a separate
+  OS-sandboxed process with per-site capability brokering, virtualized
+  filesystem/registry state, network routing through browser policy, publisher
+  identity, and user approval or explicit enterprise allowlisting. Bundle and
+  integrate the open-source Ruffle Flash emulator as a built-in, click-to-run,
+  resource-limited compatibility subsystem; audit its license, update path,
+  and WebAssembly integration, and publish a tested ActionScript and API
+  compatibility matrix. Add a bundled, click-to-run, sandboxed Java applet
+  runtime with brokered capabilities and per-site or enterprise permissions.
+  Do not use the system JVM or remote emulator scripts, and do not create a
+  general plugin-loading interface. Legacy profiles and controls must not
+  weaken the script sandbox or browser security policies.
 - [ ] Track stable standards and experimental CSS/web features separately;
   expose experimental status and controls to users.
-- [ ] Implement media playback, codecs, encrypted-media support, and
-  acceleration with verified platform and license availability.
+- [ ] Implement the built-in media player, MP3 and M3U/M3U8 playlist handling,
+  HLS where supported, common codecs/containers, subtitles, queues, track
+  selection, media extraction, and hardware acceleration. Provide mpv-like
+  playback capabilities without invoking the external mpv or yt-dlp tools.
+  Verify format interoperability, sandboxing, platform support, and every
+  codec/DRM licensing requirement before advertising support.
 - [ ] Establish repeatable conformance and interoperability reports tied to
   every supported release baseline.
 
@@ -252,7 +278,8 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Integrate WireGuard and OpenVPN where supported without unexpected
   privilege escalation or changes to system-wide network state.
 - [ ] Implement resumable/concurrent downloads, torrent and magnet handling,
-  and built-in media extraction comparable to yt-dlp for supported services.
+  and in-process media extraction comparable to yt-dlp for supported services;
+  do not invoke or require the external yt-dlp executable.
 - [ ] Implement Bitwarden API-compatible password/passkey management and
   interoperability with KeePass apps and user-owned vaults, plus reader and
   dark modes, full-page and region screenshot capture, bookmarks, site
