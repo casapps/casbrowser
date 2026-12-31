@@ -38,8 +38,8 @@ must precede shipping codec, DRM, and VPN integrations.
   now records AI.md's `template_version`; missing, invalid, or pre-cutoff
   configuration resets config, search, and site settings to defaults without
   migration, writing the version marker last so interrupted resets retry.
-  Existing source contained no migration code to remove; browser-profile import
-  remains a separate capability decision.
+  Existing source contained no schema migration code to remove. Cross-browser
+  user-selected data import is now specified separately from startup resets.
 - [ ] Implement the command grammar and external agent-control surface in
   IDEA.md: bare `casbrowser` opens the automatically selected UI, an optional
   URL/query opens a destination, and `--private` creates an ephemeral session.
@@ -83,9 +83,9 @@ must precede shipping codec, DRM, and VPN integrations.
   development headers that are absent from the current build/runtime images.
 - [ ] Implement the everyday browsing behavior defined in IDEA.md: tabs and
   windows, tab groups, history, session restore, address-bar suggestions,
-  find-in-page, site zoom, and print preview. Chrome/Firefox profile migration
-  is intentionally unsupported; implement CasBrowser bookmark exchange and
-  profile backup/restore under the separate portability task below.
+  find-in-page, site zoom, and print preview. Keep Chrome, Chromium, Edge, and
+  Firefox profile import read-only and user-selected, with category selection
+  and preview as specified in the separate portability task below.
 - [ ] Map the compatibility target to explicit modern platform capabilities,
   including service workers and offline apps, WebAssembly, workers, Canvas,
   WebGL/WebGPU, WebRTC, notifications, geolocation, clipboard, and media APIs;
@@ -130,15 +130,13 @@ must precede shipping codec, DRM, and VPN integrations.
   strings, regular-expression literals,
   Unicode identifiers, and full ECMAScript syntax are not implemented.
 - [ ] Define GUI and TUI rendering behavior over the shared engine, including
-  terminal input, scrolling, forms, canvas, graphics, and accessibility.
-- [ ] Specify accessible interaction requirements for the full browser UI and
-  page content across GUI and TUI, including keyboard-only use, screen-reader
-  exposure, focus navigation, text scaling, and terminal capability limits.
-- [ ] Define threat model, site isolation, sandbox boundaries, permission
-  prompts, update trust, and secure profile storage.
-- [ ] Define profile and session data ownership, isolation, retention, backup,
-  export, and recovery behavior, including credentials, passkeys, bookmarks,
-  downloads, and private-window state.
+  terminal input, scrolling, forms, canvas, and graphics.
+- [ ] Implement and test the security model defined in IDEA.md, including site
+  isolation, sandbox boundaries, permission prompts, update trust, protected
+  credential storage, profile import, and recovery.
+- [ ] Implement profile/session ownership, isolation, retention, backup, import,
+  export, and recovery behavior specified in IDEA.md, including credential
+  handling and private-window cleanup.
 - [ ] Define the update and release-channel user experience, including how
   security fixes are delivered, how releases are authenticated, and how users
   inspect supported platform and capability status.
@@ -203,12 +201,13 @@ must precede shipping codec, DRM, and VPN integrations.
   signatures where supported, and signature verification without exposing
   private keys.
 - [ ] Implement bookmark import/export and encrypted CasBrowser profile
-  backup/restore in IDEA.md. Validate archives before atomic restore, exclude
-  private and active-session data, and keep Chrome/Firefox profile migration
-  unsupported.
-- [ ] Implement the enterprise policy and managed-deployment behavior in
-  IDEA.md. Authenticate policy updates, explain locked settings to users, retain
-  the last valid policy after an invalid update, and preserve core sandboxing.
+  backup/restore and selected-data import from Chrome, Chromium, Edge, and
+  Firefox in IDEA.md. Validate archives before atomic restore, keep source
+  profiles read-only, and preview selected data mappings and conflicts.
+- [ ] Integrate existing enterprise deployment channels and policy mappings as
+  specified in IDEA.md. Do not build an MDM server, enrollment service, or
+  management console. Explain locked settings, reject invalid policy updates,
+  and preserve core sandboxing.
 - [ ] Implement compatibility-first privacy and blocking defaults, core browser
   security protections, per-site controls, adjustable protection strength, and
   safe filter-list management without extension loading. The intended defaults
@@ -280,11 +279,6 @@ must precede shipping codec, DRM, and VPN integrations.
 - [ ] Add built-in SSO interoperability for authentik, Keycloak, FreeIPA, and
   on-premises Active Directory/domain environments using supported standard
   authentication protocols.
-- [x] Add GUI/TUI Settings for changing the selected search provider and
-  validating custom search templates after first run. GUI Settings > Search
-  and the TUI Search screen support Scourli, DuckDuckGo, Google, SearXNG, and
-  custom templates. Scourli remains the default; settings share the per-user
-  `search.json` file with CLI provider configuration.
 - [ ] Add Cloudflare DNS over HTTPS as the default and selectable Quad9,
   Google, custom, and CasjaysDev Pi-hole resolver profiles. Add the RedXT
   profile only after its DNS endpoint is deployed and verified.

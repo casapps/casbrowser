@@ -249,16 +249,32 @@ package_name: casbrowser
   support add, edit, move, search, duplicate detection, and delete. Import and
   export bookmarks using Netscape Bookmark HTML and a documented CasBrowser
   JSON format, with preview, duplicate handling, and explicit confirmation
-  before applying an import. Back up and restore a CasBrowser profile using a
-  versioned archive encrypted with a user-chosen passphrase. Include browser
-  settings, bookmarks, history, and site rules; include saved passwords only
-  through a separate explicitly selected encrypted export, and never claim
-  non-exportable passkeys can be backed up. Exclude cache, active sessions,
-  cookies, downloaded files, and private-session data by default. Validate an
-  archive before restore, show its contents and version, and restore atomically
-  without overwriting the current profile until validation succeeds. Do not
-  import or migrate Chrome or Firefox profiles; users configure CasBrowser
-  themselves. Linkwarden synchronization remains separate from backup/restore.
+  before applying an import. Provide an explicit, read-only import wizard for
+  user-selected local Chrome, Chromium, Edge, and Firefox profiles. Let the user
+  choose supported data categories: bookmarks, browsing history, open tabs,
+  autofill addresses, home/startup settings, search-provider settings, and
+  saved passwords when the source and platform permit authenticated access.
+  Ask the user to close the source browser when a consistent local profile
+  snapshot is needed. Preview mappings and conflicts before writing; preserve
+  the source profile unchanged and report unsupported or skipped data. Never
+  import cookies, active sessions, cache, extensions, extension data,
+  browser-specific engine preferences, site permission exceptions, sync tokens,
+  or private-session state. Passkeys are imported only through a compatible
+  user-controlled credential provider; do not claim that browser profile files
+  contain portable passkeys. Password CSV import requires an explicit warning that the
+  source file is plaintext, confirmation, and immediate transfer into the
+  CasBrowser's protected credential store or a user-configured Bitwarden/KeePass
+  store. Never retain plaintext staging data beyond the import operation.
+
+  Back up and restore a CasBrowser profile using a versioned archive encrypted
+  with a user-chosen passphrase. Include browser settings, bookmarks, history,
+  and site rules; include saved passwords only through a separate explicitly
+  selected encrypted export, and never claim non-exportable passkeys can be
+  backed up. Exclude cache, active sessions, cookies, downloaded files, and
+  private-session data by default. Validate an archive before restore, show its
+  contents and version, and restore atomically without overwriting the current
+  profile until validation succeeds. Linkwarden synchronization remains
+  separate from backup/restore.
 - **Developer tools**: built-in page inspector for DOM and CSS, JavaScript
   console and debugger, network inspection, storage and cookie inspection,
   responsive viewport controls, and performance and accessibility diagnostics.
@@ -269,18 +285,30 @@ package_name: casbrowser
   environments, and on-premises Windows Active Directory/domain controllers.
   Use standard browser authentication protocols and integrated authentication
   where the provider and platform support them.
-- **Enterprise management**: support managed deployment and centralized browser
-  policy through operating-system management channels where available and a
-  documented, administrator-controlled local policy file elsewhere. Policies
-  can set or lock permitted UI surfaces, startup/session behavior, search and
-  DNS providers, proxy/VPN routes, trusted certificates, privacy and site
-  permissions, downloads, updates, legacy compatibility allowlists, and
-  optional AI availability. Apply policy consistently to GUI, TUI, CLI, and
-  external-agent sessions. Show users which settings are managed, their
-  effective values, and the policy source; do not present locked values as
-  user-editable. Accept only authenticated policy updates, retain the last
-  valid policy if an update is invalid, and never let policy disable core
-  process isolation or sandbox boundaries.
+- **Enterprise management**: integrate with existing operating-system policy
+  and device-management channels; do not build a CasBrowser MDM server,
+  enrollment service, or management console. On Linux, accept a documented
+  system-managed CasBrowser policy configuration that existing MDM or
+  configuration-management tools can deploy; this is policy input, not a new
+  management service. When CasBrowser supports Windows or macOS, provide native
+  Group Policy/ADMX and MDM configuration-profile integration. Map supported,
+  semantically equivalent settings from existing
+  Internet Explorer, Chrome, Edge, and Firefox enterprise policies through
+  explicit compatibility mappings. Show a preview of mapped settings and list
+  unsupported or conflicting entries; never claim full drop-in compatibility
+  with another browser's complete policy catalog. Do not reuse Chrome's policy
+  namespace wholesale or require a vendor cloud management service. Policies
+  use existing management transports; CasBrowser-specific values cover only
+  settings with no equivalent in those policy catalogs. They can set or lock
+  permitted UI surfaces, startup/session behavior, search and DNS
+  providers, proxy/VPN routes, trusted certificates, privacy and site permissions,
+  downloads, updates, legacy compatibility allowlists, and optional AI
+  availability. Apply policy consistently to GUI, TUI, CLI, and external-agent
+  sessions. Show users which settings are managed, their effective values, and
+  the policy source; do not present locked values as user-editable. Accept only
+  authenticated policy updates, retain the last valid policy if an update is
+  invalid, and never let policy disable core process isolation or sandbox
+  boundaries.
 - **Optional AI**: AI features stay disabled and out of the normal browser
   interface until configured by the user. Users supply their own API token and
   provider endpoint. Support Anthropic APIs and OpenAI-compatible endpoints,
@@ -351,6 +379,9 @@ package_name: casbrowser
 - Import or export bookmarks with a preview → resolve duplicates → save the
   resulting collection in the local profile. Create an encrypted profile backup
   → inspect included data → restore only after archive validation succeeds.
+- Select a local Chrome, Chromium, Edge, or Firefox profile → choose data
+  categories → preview mappings and conflicts → import selected data while the
+  source remains unchanged → review skipped categories.
 - Play media → inspect the platform's supported format matrix → choose tracks,
   subtitles, playback speed, and playlist order → see a clear explanation when
   a codec or protected stream is unavailable.
@@ -367,6 +398,9 @@ package_name: casbrowser
 - On a managed device → inspect which browser settings are organization
   controlled and why → use the effective policy consistently in GUI, TUI, CLI,
   and agent sessions.
+- An administrator uses an existing deployment tool to apply CasBrowser policy
+  or maps supported settings from an existing browser policy → review mapping
+  results and unsupported entries → deploy without a CasBrowser MDM server.
 - Open an FTP/FTPS, rsync, or Gopher address → browse its directory, module, or
   menu listing as links → view supported text or transfer a selected file with
   the built-in browser controls.
@@ -456,13 +490,19 @@ package_name: casbrowser
 - Bookmark storage works locally without setup. Remote bookmark synchronization
   is optional and user-configured, with self-hosted services such as Linkwarden
   as an intended integration target.
+- Browser-data import reads a source profile only after the user selects it in
+  the import flow. It is read-only toward the source and writes only selected,
+  previewed data into CasBrowser. Imported values are untrusted input and pass
+  normal validation. Passwords are never logged or left in temporary plaintext
+  files; failed imports report the category and reason without exposing secret
+  values. Unsupported categories remain in the source browser.
 - Profile backups are encrypted before writing, never include private-session
   state, and are restored only after complete archive validation. Restore
   accepts compatible CasBrowser archive versions without performing schema
   migrations; incompatible versions are rejected with a clear explanation.
   Bookmark import treats every entry as untrusted data and never executes
   scripts or unsafe URL schemes. Profile and bookmark import never read another
-  browser's profile implicitly.
+  browser's profile without the explicit user-selected import flow.
 - Installed web apps remain subject to the same origin, site permission,
   sandbox, update, and network-route policies as ordinary tabs. Private-session
   installs and offline data disappear with the private session; private
@@ -555,6 +595,14 @@ package_name: casbrowser
 - A crafted download or torrent may target path traversal, overwrite, resource
   exhaustion, or automatic execution; validate paths and sizes and require
   explicit approval before unsafe file operations.
+- Imported browser profiles, bookmark files, and password exports are untrusted
+  input. Parse them without executing content, enforce size and path limits,
+  validate every imported URL and setting, and never expose credential values in
+  logs or error messages.
+- A malformed or compromised enterprise policy may try to weaken security or
+  install unexpected trust and routing settings. Accept policy only from the
+  authenticated operating-system management source, validate its schema and
+  values, and retain the last valid effective policy if a new policy fails.
 - A filter source or media extractor may be malicious or compromised; treat
   updates as untrusted data, authenticate where supported, and never execute
   downloaded code.
